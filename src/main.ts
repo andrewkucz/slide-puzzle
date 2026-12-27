@@ -1,6 +1,13 @@
 import "./style.css";
 import { Puzzle, type Dir } from "./puzzle.ts";
-import { getBest, getSize, recordResult, setSize } from "./scores.ts";
+import {
+  getBest,
+  getShuffleLock,
+  getSize,
+  recordResult,
+  setShuffleLock,
+  setSize,
+} from "./scores.ts";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -68,6 +75,37 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
+/* ───────────── shuffle cooldown ───────────── */
+
+// Giving up on a board locks the next shuffle for a while, so nobody can spam
+// for an easy layout. Solving the board lifts the lock.
+const COOLDOWN = 10_000;
+const restartBtn = $<HTMLButtonElement>("#restart");
+const playBtn = $<HTMLButtonElement>("#play");
+const confirmBox = $("#confirm");
+let lockUntil = getShuffleLock();
+let lockTimer = 0;
+
+// Capped so a changed device clock can't lock the game for longer than one wait.
+const lockLeft = () => Math.min(Math.max(lockUntil - Date.now(), 0), COOLDOWN);
+
+function setLock(until: number) {
+  lockUntil = until;
+  setShuffleLock(until);
+  renderLock();
+}
+
+function renderLock() {
+  clearTimeout(lockTimer);
+  const left = lockLeft();
+  const seconds = Math.ceil(left / 1000);
+  restartBtn.disabled = playBtn.disabled = left > 0;
+  restartBtn.dataset.wait = left > 0 ? String(seconds) : "";
+  restartBtn.setAttribute("aria-label", left > 0 ? `New shuffle in ${seconds}s` : "New shuffle");
+  playBtn.textContent = left > 0 ? `Play in ${seconds}s` : "Play";
+  if (left > 0) lockTimer = window.setTimeout(renderLock, left % 1000 || 1000);
+}
+
 /* ───────────── board ───────────── */
 
 function newGame() {
@@ -82,6 +120,7 @@ function newGame() {
   movesEl.textContent = "0";
   timeEl.textContent = formatTime(0);
   buildBoard();
+  setLock(Date.now() + COOLDOWN);
 }
 
 function makeTile(value: number): HTMLElement {
@@ -200,6 +239,7 @@ function bump(dir: Dir) {
 
 function onSolved() {
   solved = true;
+  setLock(0);
   stopTimer();
   const time = elapsedBefore;
   const beat = recordResult(size, time, moves);
@@ -321,13 +361,15 @@ function crossZone(fx: number, fy: number): Dir {
 function zoneAt(x: number, y: number, width: number, height: number): Dir {
   const corner = blankCorner();
 
-  // The empty slot has its own small X. In a corner, its two dead triangles
-  // join the working ones, just like the zones around the board.
+  // The empty slot has its own small X, where you press the side you want to pull
+  // a tile in from (the opposite of the zones around it). In a corner, its two
+  // dead triangles join the working ones.
   const hole = holeRect();
   const hx = (x - hole.x) / hole.side;
   const hy = (y - hole.y) / hole.side;
   if (hx >= 0 && hx <= 1 && hy >= 0 && hy <= 1) {
-    return corner ? cornerZone(corner, hx, hy) : crossZone(hx, hy);
+    // Mirroring the point through the slot's centre flips the direction.
+    return corner ? cornerZone(corner, 1 - hx, 1 - hy) : crossZone(1 - hx, 1 - hy);
   }
 
   if (corner) return cornerZone(corner, x / width, y / height);
@@ -505,7 +547,8 @@ const KEY_DIRS: Record<string, Dir> = {
 };
 
 document.addEventListener("keydown", (e) => {
-  if (game.hidden || !win.hidden) return;
+  if (e.key === "Escape") confirmBox.hidden = true;
+  if (game.hidden || !win.hidden || !confirmBox.hidden) return;
   const dir = KEY_DIRS[e.key];
   if (dir) {
     e.preventDefault();
@@ -555,16 +598,29 @@ function toMenu() {
   clearTimeout(winTimer);
   stopTimer();
   hideWin();
+  confirmBox.hidden = true;
   renderMenu();
   show(menu, game);
 }
 
 $("#back").addEventListener("click", toMenu);
 $("#to-menu").addEventListener("click", toMenu);
-$("#restart").addEventListener("click", newGame);
+// The timer keeps running behind the dialog, so it can't be used as a pause.
+restartBtn.addEventListener("click", () => {
+  endDrag();
+  confirmBox.hidden = false;
+});
+$("#confirm-no").addEventListener("click", () => {
+  confirmBox.hidden = true;
+});
+$("#confirm-yes").addEventListener("click", () => {
+  confirmBox.hidden = true;
+  newGame();
+});
 $("#again").addEventListener("click", () => {
   hideWin();
   newGame();
 });
 
 renderMenu();
+renderLock();

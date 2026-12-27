@@ -139,6 +139,28 @@ button:focus-visible {
   stroke-linejoin: round;
 }
 
+.btn:disabled,
+.icon-btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Cooling down: the icon gives way to the seconds left. */
+.icon-btn:disabled svg {
+  display: none;
+}
+
+.icon-btn:disabled::after {
+  content: attr(data-wait);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet p {
+  margin: -8px 0 24px;
+  color: var(--muted);
+}
+
 /* ───────────── menu ───────────── */
 
 .menu {
@@ -551,6 +573,7 @@ h1 {
 
 .win {
   position: fixed;
+  z-index: 2;
   inset: 0;
   display: flex;
   align-items: flex-end;

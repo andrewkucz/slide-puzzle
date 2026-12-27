@@ -5,6 +5,7 @@ export interface Best {
 
 const BEST_KEY = "slide:best:v1";
 const SIZE_KEY = "slide:size:v1";
+const LOCK_KEY = "slide:shuffle-lock:v1";
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -54,4 +55,13 @@ export function getSize(): number {
 
 export function setSize(size: number): void {
   write(SIZE_KEY, size);
+}
+
+/** When the next shuffle is allowed (epoch ms). Stored so a reload can't skip the wait. */
+export function getShuffleLock(): number {
+  return read<number>(LOCK_KEY, 0);
+}
+
+export function setShuffleLock(until: number): void {
+  write(LOCK_KEY, until);
 }
