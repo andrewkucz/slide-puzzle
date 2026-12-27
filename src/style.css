@@ -29,6 +29,8 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  /* No double-tap zoom. Not inherited, so it has to be set on every element. */
+  touch-action: manipulation;
 }
 
 [hidden] {
@@ -305,6 +307,11 @@ h1 {
   cursor: pointer;
 }
 
+/* Zoomed in somehow: give pinch and drag back to the browser so players can get out. */
+.zoomed .area {
+  touch-action: manipulation;
+}
+
 .cue {
   position: absolute;
   display: grid;
@@ -355,12 +362,17 @@ h1 {
   width: calc((100% - (var(--n) + 1) * var(--gap)) / var(--n));
   aspect-ratio: 1;
   transform: translate3d(
-    calc(var(--x, 0) * (100% + var(--gap))),
-    calc(var(--y, 0) * (100% + var(--gap))),
+    calc(var(--x, 0) * (100% + var(--gap)) + var(--dx, 0px)),
+    calc(var(--y, 0) * (100% + var(--gap)) + var(--dy, 0px)),
     0
   );
   transition: transform var(--slide);
   will-change: transform;
+}
+
+/* Held tiles follow the finger 1:1. */
+.tile.dragging {
+  transition: none;
 }
 
 .face {
@@ -376,17 +388,12 @@ h1 {
     0 1px 1px rgb(0 0 0 / 0.5),
     0 4px 10px -2px rgb(0 0 0 / 0.45);
   color: var(--tile-ink);
-  font-size: calc(100cqw / var(--n) * 0.38);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: calc(100cqw / var(--n) * 0.54);
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
-  transition:
-    color 220ms ease-out,
-    transform 110ms ease-out;
-}
-
-.tile.home .face {
-  color: var(--accent);
+  transition: transform 110ms ease-out;
 }
 
 .tile:active .face {

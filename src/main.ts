@@ -71,6 +71,7 @@ document.addEventListener("visibilitychange", () => {
 /* ───────────── board ───────────── */
 
 function newGame() {
+  endDrag();
   clearTimeout(winTimer);
   stopTimer();
   elapsedBefore = 0;
@@ -134,11 +135,11 @@ function layout() {
     const el = tileEls[v];
     el.style.setProperty("--x", String(puzzle.col(pos)));
     el.style.setProperty("--y", String(puzzle.row(pos)));
-    el.classList.toggle("home", v === pos + 1);
   });
 }
 
 function move(pos: number): boolean {
+  endDrag();
   if (solved) return false;
   const count = puzzle.moveAt(pos);
   if (!count) return false;
@@ -219,7 +220,7 @@ function onSolved() {
 
   // The missing tile drops into place, then the whole board ripples.
   const last = makeTile(size * size);
-  last.classList.add("home", "final");
+  last.classList.add("final");
   last.style.setProperty("--x", String(size - 1));
   last.style.setProperty("--y", String(size - 1));
   board.append(last);
@@ -272,17 +273,112 @@ function hideWin() {
   win.hidden = true;
 }
 
+/* ───────────── drag ───────────── */
+
+const TAP_SLOP = 6; // px of travel before a press counts as a drag
+const COMMIT = 0.4; // fraction of a slot that commits without a flick
+const FLICK = 0.35; // px/ms
+
+interface Drag {
+  pointer: number;
+  pos: number;
+  /** The grabbed tile and any between it and the gap; they move together. */
+  line: HTMLElement[];
+  axis: "x" | "y";
+  sign: 1 | -1; // direction of the gap along the axis
+  start: number;
+  pitch: number; // distance between neighbouring slots
+  offset: number; // travel toward the gap, 0..pitch
+  velocity: number; // px/ms, positive toward the gap
+  time: number;
+  moved: boolean;
+}
+
+let drag: Drag | null = null;
+
+/** Starts tracking a press on a tile. False if that tile can't move. */
+function startDrag(e: PointerEvent, tile: HTMLElement): boolean {
+  const pos = puzzle.tiles.indexOf(Number(tile.dataset.value));
+  const { blank } = puzzle;
+  const sameRow = puzzle.row(pos) === puzzle.row(blank);
+  if (!sameRow && puzzle.col(pos) !== puzzle.col(blank)) return false;
+
+  const axis = sameRow ? "x" : "y";
+  const sign = blank > pos ? 1 : -1;
+  const step = sign * (sameRow ? 1 : size);
+  const line: HTMLElement[] = [];
+  for (let p = pos; p !== blank; p += step) line.push(tileEls[puzzle.tiles[p]]);
+
+  drag = {
+    pointer: e.pointerId,
+    pos,
+    line,
+    axis,
+    sign,
+    start: axis === "x" ? e.clientX : e.clientY,
+    pitch: tile.offsetWidth + tile.offsetLeft, // offsetLeft is the board gap
+    offset: 0,
+    velocity: 0,
+    time: e.timeStamp,
+    moved: false,
+  };
+  area.setPointerCapture(e.pointerId);
+  return true;
+}
+
+/** Lets go of the tiles; CSS transitions carry them back to their slots. */
+function endDrag() {
+  if (!drag) return;
+  for (const el of drag.line) {
+    el.classList.remove("dragging");
+    el.style.removeProperty("--dx");
+    el.style.removeProperty("--dy");
+  }
+  drag = null;
+}
+
+area.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.pointer) return;
+  const travel = ((drag.axis === "x" ? e.clientX : e.clientY) - drag.start) * drag.sign;
+  if (!drag.moved && Math.abs(travel) < TAP_SLOP) return;
+  drag.moved = true;
+
+  const offset = Math.min(Math.max(travel, 0), drag.pitch);
+  const dt = e.timeStamp - drag.time;
+  if (dt > 0) drag.velocity = (offset - drag.offset) / dt;
+  drag.offset = offset;
+  drag.time = e.timeStamp;
+
+  for (const el of drag.line) {
+    el.classList.add("dragging");
+    el.style.setProperty(`--d${drag.axis}`, `${offset * drag.sign}px`);
+  }
+});
+
+area.addEventListener("pointerup", (e) => {
+  if (!drag || e.pointerId !== drag.pointer) return;
+  const { pos, moved, offset, pitch, velocity, time } = drag;
+  // A flick only counts if the finger was still moving when it lifted.
+  const flick = e.timeStamp - time < 80 ? velocity : 0;
+  const commit = !moved || flick > FLICK || (offset > pitch * COMMIT && flick > -FLICK);
+  if (commit) move(pos);
+  else endDrag();
+});
+
+area.addEventListener("pointercancel", (e) => {
+  if (drag && e.pointerId === drag.pointer) endDrag();
+});
+
 /* ───────────── input ───────────── */
 
 area.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse" && e.button !== 0) return;
   e.preventDefault();
 
-  // A tap directly on a tile moves that tile (and any between it and the gap).
+  // Pressing a tile taps or drags it (and any tiles between it and the gap).
   const tile = (e.target as Element).closest<HTMLElement>(".tile");
   if (tile && !solved) {
-    const pos = puzzle.tiles.indexOf(Number(tile.dataset.value));
-    if (!move(pos)) shake(tile);
+    if (!drag && !startDrag(e, tile)) shake(tile);
     return;
   }
 
@@ -293,6 +389,26 @@ area.addEventListener("pointerdown", (e) => {
   const dir: Dir =
     Math.abs(ny) > Math.abs(nx) ? (ny < 0 ? "up" : "down") : nx < 0 ? "left" : "right";
   slide(dir);
+});
+
+// iOS Safari ignores `user-scalable=no` and can still double-tap zoom, so cancel
+// the tap's default action too. Buttons are left alone because they need `click`.
+document.addEventListener(
+  "touchend",
+  (e) => {
+    if (!(e.target as Element).closest("button")) e.preventDefault();
+  },
+  { passive: false },
+);
+
+// The game area normally swallows gestures, and a page can't set its own zoom,
+// so if it does end up zoomed, release pinching and say how to get back.
+const hint = $(".hint");
+const defaultHint = hint.textContent;
+window.visualViewport?.addEventListener("resize", () => {
+  const zoomed = window.visualViewport!.scale > 1.01;
+  document.documentElement.classList.toggle("zoomed", zoomed);
+  hint.textContent = zoomed ? "Pinch to zoom out" : defaultHint;
 });
 
 const KEY_DIRS: Record<string, Dir> = {
@@ -353,6 +469,7 @@ $("#play").addEventListener("click", () => {
 });
 
 function toMenu() {
+  endDrag();
   clearTimeout(winTimer);
   stopTimer();
   hideWin();
