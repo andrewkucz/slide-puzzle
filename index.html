@@ -12,7 +12,9 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="puzzslide" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="description" content="A sliding number puzzle for your phone." />
     <title>puzzslide</title>
   </head>
   <body>
@@ -82,56 +84,35 @@
           ><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg
         ></span>
         <div id="board" class="board"></div>
-        <!-- Debug overlay for the tap zones. Delete this block to hide it. -->
-        <div class="zones" aria-hidden="true">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-            <path class="diag-back" d="M0 0L100 100" />
-            <path class="diag-fwd" d="M100 0L0 100" />
-          </svg>
-          <div class="hole">
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-              <path class="diag-back" d="M0 0L100 100" />
-              <path class="diag-fwd" d="M100 0L0 100" />
-            </svg>
-          </div>
-          <i class="gutter-l"></i><i class="gutter-r"></i><i class="band-up"></i
-          ><i class="band-down"></i><i class="middle"></i> <span class="z-up">up</span
-          ><span class="z-down">down</span><span class="z-left">left</span
-          ><span class="z-right">right</span>
-        </div>
       </main>
 
-      <p class="hint">Tap a side to slide that way · tap or drag a tile</p>
+      <p id="hint" class="hint">Tap a side to slide that way · tap or drag a tile</p>
     </section>
 
-    <div id="win" class="win" hidden>
-      <div class="sheet" role="dialog" aria-labelledby="win-title">
-        <h2 id="win-title">Solved</h2>
-        <div class="results">
-          <div class="result">
-            <span class="label">Time</span>
-            <span id="win-time" class="value">0:00.0</span>
-            <span id="win-time-best" class="badge">New best</span>
-          </div>
-          <div class="result">
-            <span class="label">Moves</span>
-            <span id="win-moves" class="value">0</span>
-            <span id="win-moves-best" class="badge">New best</span>
-          </div>
+    <dialog id="win" class="sheet" aria-labelledby="win-title" tabindex="-1">
+      <h2 id="win-title">Solved</h2>
+      <div class="results">
+        <div class="result">
+          <span class="label">Time</span>
+          <span id="win-time" class="value"></span>
+          <span id="win-time-best" class="badge">New best</span>
         </div>
-        <button id="again" type="button" class="btn primary">Play again</button>
-        <button id="to-menu" type="button" class="btn ghost">Menu</button>
+        <div class="result">
+          <span class="label">Moves</span>
+          <span id="win-moves" class="value"></span>
+          <span id="win-moves-best" class="badge">New best</span>
+        </div>
       </div>
-    </div>
+      <button id="again" type="button" class="btn primary">Play again</button>
+      <button id="to-menu" type="button" class="btn ghost">Menu</button>
+    </dialog>
 
-    <div id="confirm" class="win" hidden>
-      <div class="sheet" role="alertdialog" aria-labelledby="confirm-title">
-        <h2 id="confirm-title">New shuffle?</h2>
-        <p>Your current game will be lost.</p>
-        <button id="confirm-no" type="button" class="btn primary">Keep playing</button>
-        <button id="confirm-yes" type="button" class="btn ghost">New shuffle</button>
-      </div>
-    </div>
+    <dialog id="confirm" class="sheet" aria-labelledby="confirm-title" tabindex="-1">
+      <h2 id="confirm-title">New shuffle?</h2>
+      <p>Your current game will be lost.</p>
+      <button id="confirm-no" type="button" class="btn primary">Keep playing</button>
+      <button id="confirm-yes" type="button" class="btn ghost">New shuffle</button>
+    </dialog>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

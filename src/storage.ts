@@ -3,6 +3,8 @@ export interface Best {
   moves?: number;
 }
 
+export const SIZES = [4, 5, 6];
+
 const BEST_KEY = "slide:best:v1";
 const SIZE_KEY = "slide:size:v1";
 const LOCK_KEY = "slide:shuffle-lock:v1";
@@ -50,7 +52,7 @@ export function recordResult(
 
 export function getSize(): number {
   const size = read<number>(SIZE_KEY, 4);
-  return [4, 5, 6].includes(size) ? size : 4;
+  return SIZES.includes(size) ? size : 4;
 }
 
 export function setSize(size: number): void {
