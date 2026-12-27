@@ -1,4 +1,4 @@
-import { GUTTER, type ZoneLayout } from "./zones.ts";
+import { GUTTER, openBands, type ZoneLayout } from "./zones.ts";
 
 const line = (x1: number, y1: number, x2: number, y2: number) => `M${x1} ${y1}L${x2} ${y2}`;
 
@@ -9,7 +9,9 @@ export function createZoneOverlay(area: HTMLElement): (layout: ZoneLayout) => vo
   svg.setAttribute("aria-hidden", "true");
   area.append(svg);
 
-  return ({ width: w, height: h, up, down, hole, corner }) => {
+  return (layout) => {
+    const { width: w, height: h, up, down, hole, corner } = layout;
+    const open = openBands(layout);
     const { x, y, side } = hole;
     const falls = corner === "tl" || corner === "br"; // diagonal runs like "\"
     const left = w * GUTTER;
@@ -20,16 +22,16 @@ export function createZoneOverlay(area: HTMLElement): (layout: ZoneLayout) => vo
       : [
           line(left, 0, left, h),
           line(right, 0, right, h),
-          line(left, up, right, up),
-          line(left, down, right, down),
-          line(w / 2, up, w / 2, down),
+          open.up ? line(left, up, right, up) : "",
+          open.down ? line(left, down, right, down) : "",
+          line(w / 2, open.up ? up : 0, w / 2, open.down ? down : h),
         ];
     if (!corner || falls) lines.push(line(x, y, x + side, y + side));
     if (!corner || !falls) lines.push(line(x + side, y, x, y + side));
 
     const labels = [
-      { text: "up", x: w / 2, y: h * 0.1, on: corner?.[0] !== "b" },
-      { text: "down", x: w / 2, y: h * 0.92, on: corner?.[0] !== "t" },
+      { text: "up", x: w / 2, y: h * 0.1, on: open.up },
+      { text: "down", x: w / 2, y: h * 0.92, on: open.down },
       { text: "left", x: left / 2, y: h * 0.2, on: corner?.[1] !== "r" },
       { text: "right", x: w - left / 2, y: h * 0.2, on: corner?.[1] !== "l" },
     ];

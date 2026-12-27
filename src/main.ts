@@ -54,16 +54,28 @@ const board = new BoardView($("#board"), area);
 const drag = new TileDrag(area, board, move);
 const drawZones = SHOW_ZONES ? createZoneOverlay(area) : null;
 
-board.show(puzzle);
-
 /* ───────────── timer ───────────── */
 
+let timer = 0;
 let frame = 0;
 
+/**
+ * Shows the time and keeps it going. It wakes once per tenth rather than every
+ * frame, as setting the text costs a layout even when it hasn't changed. Going
+ * through a frame pauses it in a hidden tab and catches up as soon as it's shown.
+ */
 function renderTime() {
+  clearTimeout(timer);
   cancelAnimationFrame(frame);
-  timeEl.textContent = formatTime(clock.elapsed);
-  if (clock.running && !game.hidden) frame = requestAnimationFrame(renderTime);
+  const { elapsed } = clock;
+  timeEl.textContent = formatTime(elapsed);
+  if (!clock.running || game.hidden) return;
+  timer = window.setTimeout(
+    () => {
+      frame = requestAnimationFrame(renderTime);
+    },
+    100 - (elapsed % 100),
+  );
 }
 
 /* ───────────── game ───────────── */

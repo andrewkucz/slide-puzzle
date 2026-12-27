@@ -39,6 +39,14 @@ export function inHole({ hole }: ZoneLayout, x: number, y: number): boolean {
   return x >= hole.x && x <= hole.x + hole.side && y >= hole.y && y <= hole.y + hole.side;
 }
 
+/**
+ * Whether anything can slide up or down. With the gap in the bottom row nothing
+ * can go up, and in the top row nothing can go down.
+ */
+export function openBands({ up, down, hole }: ZoneLayout): { up: boolean; down: boolean } {
+  return { up: hole.y + hole.side < down, down: hole.y > up };
+}
+
 /** Which way a tap at (x, y) slides. */
 export function zoneAt(layout: ZoneLayout, x: number, y: number): Dir {
   const { width, height, up, down, hole, corner } = layout;
@@ -53,8 +61,10 @@ export function zoneAt(layout: ZoneLayout, x: number, y: number): Dir {
 
   if (corner) return cornerZone(corner, x / width, y / height);
 
+  // A blocked band falls through, so its two halves slide left and right instead.
+  const open = openBands(layout);
   const inGutter = x < width * GUTTER || x > width * (1 - GUTTER);
-  if (!inGutter && y < up) return "up";
-  if (!inGutter && y > down) return "down";
+  if (!inGutter && open.up && y < up) return "up";
+  if (!inGutter && open.down && y > down) return "down";
   return x < width / 2 ? "left" : "right";
 }

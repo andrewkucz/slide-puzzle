@@ -2,6 +2,7 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   base: "./",
+  build: { modulePreload: { polyfill: false } }, // there's only one script
   fmt: {},
   lint: {
     rules: {

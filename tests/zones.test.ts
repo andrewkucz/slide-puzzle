@@ -39,6 +39,19 @@ test("bands, gutters and middle", () => {
   ).toBe("left right left right");
 });
 
+test("a band that can't move anything splits into left and right", () => {
+  const bands = [
+    [100, 20],
+    [300, 20],
+    [100, 780],
+    [300, 780],
+  ];
+  const withHoleAt = (y: number) => ({ ...layout(), hole: { x: 150, y, side: 80 } });
+  expect(sides(withHoleAt(210), bands)).toBe("up up left right"); // gap in the top row
+  expect(sides(withHoleAt(510), bands)).toBe("left right down down"); // bottom row
+  expect(sides(withHoleAt(300), bands)).toBe("up up down down");
+});
+
 test("the empty slot pulls a tile in from the side you press", () => {
   expect(sides(layout(), HOLE)).toBe("down up right left");
 });

@@ -26,6 +26,24 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Set on tiles, often every frame. Not inherited, so only the tile itself is restyled. */
+@property --x {
+  syntax: "*";
+  inherits: false;
+}
+@property --y {
+  syntax: "*";
+  inherits: false;
+}
+@property --dx {
+  syntax: "*";
+  inherits: false;
+}
+@property --dy {
+  syntax: "*";
+  inherits: false;
+}
+
 *,
 *::before,
 *::after {
