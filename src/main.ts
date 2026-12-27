@@ -340,6 +340,13 @@ $("#confirm-no").addEventListener("click", () => {
   confirmDialog.close();
   if (game.hidden) continueGame();
 });
+// Tapping outside closes it too. Not `click`, as touches outside buttons don't
+// send one (see page zoom).
+confirmDialog.addEventListener("pointerup", (e) => {
+  const { left, right, top, bottom } = confirmDialog.getBoundingClientRect();
+  const inside = e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom;
+  if (e.target === confirmDialog && !inside) confirmDialog.close();
+});
 
 // Fires when the game screen is shown, and on rotation or window resizes.
 new ResizeObserver(() => {
