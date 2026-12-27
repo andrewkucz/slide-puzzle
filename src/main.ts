@@ -4,6 +4,7 @@ import { formatTime, GameClock } from "./clock.ts";
 import { Cooldown } from "./cooldown.ts";
 import { createZoneOverlay } from "./debug-zones.ts";
 import { TileDrag } from "./drag.ts";
+import { createLogo } from "./logo.ts";
 import { animate, EASE_OUT, toward } from "./motion.ts";
 import { Puzzle, type Dir } from "./puzzle.ts";
 import {
@@ -52,6 +53,7 @@ let cooldownLeft = 0; // seconds
 
 const board = new BoardView($("#board"), area);
 const drag = new TileDrag(area, board, move);
+const showLogo = createLogo($("#logo"));
 const drawZones = SHOW_ZONES ? createZoneOverlay(area) : null;
 
 /* ───────────── timer ───────────── */
@@ -297,6 +299,7 @@ function openDialog(dialog: HTMLDialogElement) {
 }
 
 function renderMenu() {
+  showLogo(size);
   menu.style.setProperty("--size-index", String(SIZES.indexOf(size)));
   for (const b of sizeButtons) b.ariaChecked = String(Number(b.dataset.size) === size);
   continueBtn.hidden = !inProgress();
