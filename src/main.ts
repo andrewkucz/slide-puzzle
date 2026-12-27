@@ -1,7 +1,6 @@
 import "./style.css";
 import { BoardView } from "./board.ts";
 import { formatTime, GameClock } from "./clock.ts";
-import { Cooldown } from "./cooldown.ts";
 import { createZoneOverlay } from "./debug-zones.ts";
 import { TileDrag } from "./drag.ts";
 import { createLogo } from "./logo.ts";
@@ -16,12 +15,12 @@ import {
   playThrough,
 } from "./replay/replay.ts";
 import { newSeed } from "./replay/seed.ts";
+import { ShuffleLimit } from "./shuffle-limit.ts";
 import { getBest, getGame, getSize, recordResult, setGame, setSize, SIZES } from "./storage.ts";
 import { inHole, zoneAt } from "./zones.ts";
 
 /** Debug: draws the tap zones on screen. */
 const SHOW_ZONES = false;
-const SHUFFLE_COOLDOWN = 10_000;
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -49,7 +48,9 @@ let clock = new GameClock(restored ? saved.startedAt : null);
 /** Records the game so it can be replayed. Null if it was saved without one. */
 let log: GameLog | null = restoreLog();
 let winTimer = 0;
-let cooldownLeft = 0; // seconds
+let waitTimer = 0;
+
+const shuffles = new ShuffleLimit();
 
 const board = new BoardView($("#board"), area);
 const drag = new TileDrag(area, board, move);
@@ -82,11 +83,6 @@ function renderTime() {
 
 /* ───────────── game ───────────── */
 
-const cooldown = new Cooldown(SHUFFLE_COOLDOWN, (seconds) => {
-  cooldownLeft = seconds;
-  renderShuffleButtons();
-});
-
 /** The saved log, as long as it really leads to the saved board. */
 function restoreLog(): GameLog | null {
   if (!restored || !saved.log || !Number.isFinite(saved.log.dealtAt)) return null;
@@ -99,11 +95,16 @@ function inProgress() {
   return !puzzle.isSolved();
 }
 
+/** Shows whether `size` can be dealt, counting down if it can't yet. */
 function renderShuffleButtons() {
-  const wait = cooldownLeft > 0 ? ` in ${cooldownLeft}s` : "";
+  clearTimeout(waitTimer);
+  const left = shuffles.wait(size);
+  if (left > 0) waitTimer = window.setTimeout(renderShuffleButtons, left % 1000 || 1000);
+  const seconds = Math.ceil(left / 1000);
+  const wait = seconds > 0 ? ` in ${seconds}s` : "";
   playBtn.disabled = restartBtn.disabled = wait !== "";
   playBtn.textContent = (inProgress() ? "New game" : "Play") + wait;
-  restartBtn.dataset.wait = wait && String(cooldownLeft);
+  restartBtn.dataset.wait = wait && String(seconds);
   restartBtn.ariaLabel = `New shuffle${wait}`;
 }
 
@@ -118,8 +119,8 @@ function newGame() {
   moves = 0;
   clock = new GameClock();
   saveGame();
+  shuffles.use(size);
   openBoard();
-  cooldown.start();
 }
 
 function continueGame() {
@@ -132,6 +133,7 @@ function continueGame() {
 function openBoard() {
   if (game.hidden) show(game);
   movesEl.textContent = String(moves);
+  renderShuffleButtons();
   renderTime();
   board.show(puzzle);
   drawZones?.(board.zoneLayout());
@@ -195,7 +197,8 @@ function flashCue(dir: Dir) {
 function finishGame(now: number) {
   clock.stop(now);
   renderTime();
-  cooldown.clear();
+  shuffles.reset(puzzle.n);
+  renderShuffleButtons();
   setGame(null);
 
   const time = clock.elapsed;

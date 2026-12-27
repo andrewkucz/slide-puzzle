@@ -13,7 +13,7 @@ export const SIZES = [4, 5, 6];
 const BEST_KEY = "slide:best:v1";
 const SIZE_KEY = "slide:size:v1";
 const GAME_KEY = "slide:game:v1";
-const LOCK_KEY = "slide:shuffle-lock:v1";
+const LIMITS_KEY = "slide:shuffle-limits:v1";
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -93,11 +93,11 @@ export function setGame(game: SavedGame | null): void {
   write(GAME_KEY, game);
 }
 
-/** When the next shuffle is allowed (epoch ms). Stored so a reload can't skip the wait. */
-export function getShuffleLock(): number {
-  return read<number>(LOCK_KEY, 0);
+/** See ShuffleLimit. */
+export function getShuffleLimits(): Record<string, number> {
+  return read<Record<string, number>>(LIMITS_KEY, {});
 }
 
-export function setShuffleLock(until: number): void {
-  write(LOCK_KEY, until);
+export function setShuffleLimits(limits: Record<string, number>): void {
+  write(LIMITS_KEY, limits);
 }
