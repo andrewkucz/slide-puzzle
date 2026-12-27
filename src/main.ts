@@ -273,6 +273,24 @@ function hideWin() {
   win.hidden = true;
 }
 
+/* ───────────── tap zones ───────────── */
+
+const GUTTER = 0.15; // full-height left / right strips, as a fraction of the width
+const BAND = 0.25; // up / down bands between the gutters, as a fraction of the height
+
+/** `x` and `y` are fractions (0..1) of the game area. */
+function zoneAt(x: number, y: number): Dir {
+  if (x >= GUTTER && x <= 1 - GUTTER) {
+    if (y < BAND) return "up";
+    if (y > 1 - BAND) return "down";
+  }
+  return x < 0.5 ? "left" : "right";
+}
+
+// Debug lines follow the same numbers as the hit test.
+area.style.setProperty("--gutter", `${GUTTER * 100}%`);
+area.style.setProperty("--band", `${BAND * 100}%`);
+
 /* ───────────── drag ───────────── */
 
 const TAP_SLOP = 6; // px of travel before a press counts as a drag
@@ -382,12 +400,9 @@ area.addEventListener("pointerdown", (e) => {
     return;
   }
 
-  // Elsewhere: the area is split into four triangles along its diagonals (an X).
+  // Elsewhere: the tap zone decides the direction.
   const r = area.getBoundingClientRect();
-  const nx = (e.clientX - r.left) / r.width - 0.5;
-  const ny = (e.clientY - r.top) / r.height - 0.5;
-  const dir: Dir =
-    Math.abs(ny) > Math.abs(nx) ? (ny < 0 ? "up" : "down") : nx < 0 ? "left" : "right";
+  const dir = zoneAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
   slide(dir);
 });
 
