@@ -1,6 +1,11 @@
+import type { GameLog } from "./replay/replay.ts";
+
 export interface Best {
   time?: number;
   moves?: number;
+  /** How each record was set (see replay/). */
+  timeReplay?: string;
+  movesReplay?: string;
 }
 
 export const SIZES = [4, 5, 6];
@@ -36,6 +41,7 @@ export function recordResult(
   size: number,
   time: number,
   moves: number,
+  replay?: string,
 ): { time: boolean; moves: boolean } {
   const all = read<Record<string, Best>>(BEST_KEY, {});
   const prev = all[size] ?? {};
@@ -46,6 +52,8 @@ export function recordResult(
   all[size] = {
     time: beat.time ? time : prev.time,
     moves: beat.moves ? moves : prev.moves,
+    timeReplay: beat.time ? replay : prev.timeReplay,
+    movesReplay: beat.moves ? replay : prev.movesReplay,
   };
   write(BEST_KEY, all);
   return beat;
@@ -66,6 +74,8 @@ export interface SavedGame {
   moves: number;
   /** Epoch ms of the first move, or null before it. */
   startedAt: number | null;
+  /** Missing from games saved before replays existed. */
+  log?: GameLog;
 }
 
 export function getGame(): SavedGame | null {

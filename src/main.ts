@@ -6,6 +6,15 @@ import { createZoneOverlay } from "./debug-zones.ts";
 import { TileDrag } from "./drag.ts";
 import { animate, EASE_OUT, toward } from "./motion.ts";
 import { Puzzle, type Dir } from "./puzzle.ts";
+import {
+  addStep,
+  deal,
+  encodeReplay,
+  type GameLog,
+  type Input,
+  playThrough,
+} from "./replay/replay.ts";
+import { newSeed } from "./replay/seed.ts";
 import { getBest, getGame, getSize, recordResult, setGame, setSize, SIZES } from "./storage.ts";
 import { inHole, zoneAt } from "./zones.ts";
 
@@ -36,6 +45,8 @@ let size = getSize();
 let puzzle = restored ?? Puzzle.solved(size);
 let moves = restored ? saved.moves : 0;
 let clock = new GameClock(restored ? saved.startedAt : null);
+/** Records the game so it can be replayed. Null if it was saved without one. */
+let log: GameLog | null = restoreLog();
 let winTimer = 0;
 let cooldownLeft = 0; // seconds
 
@@ -62,6 +73,13 @@ const cooldown = new Cooldown(SHUFFLE_COOLDOWN, (seconds) => {
   renderShuffleButtons();
 });
 
+/** The saved log, as long as it really leads to the saved board. */
+function restoreLog(): GameLog | null {
+  if (!restored || !saved.log || !Number.isFinite(saved.log.dealtAt)) return null;
+  const same = playThrough(saved.log)?.tiles.join() === restored.tiles.join();
+  return same ? saved.log : null;
+}
+
 /** There's an unfinished game to go back to. */
 function inProgress() {
   return !puzzle.isSolved();
@@ -76,12 +94,13 @@ function renderShuffleButtons() {
 }
 
 function saveGame() {
-  setGame({ tiles: puzzle.tiles, moves, startedAt: clock.startedAt });
+  setGame({ tiles: puzzle.tiles, moves, startedAt: clock.startedAt, log: log ?? undefined });
 }
 
 function newGame() {
   leaveBoard();
-  puzzle = Puzzle.shuffled(size);
+  log = { n: size, seed: newSeed(), steps: [], dealtAt: Date.now() };
+  puzzle = deal(log.n, log.seed);
   moves = 0;
   clock = new GameClock();
   saveGame();
@@ -121,29 +140,30 @@ function leaveBoard() {
 }
 
 /** Slides the tile at `pos`, and any between it and the gap. */
-function move(pos: number): boolean {
+function move(pos: number, input: Input): boolean {
   if (puzzle.isSolved()) return false;
   const count = puzzle.moveAt(pos);
   if (!count) return false;
 
   moves += count;
   movesEl.textContent = String(moves);
-  clock.start();
+  const now = Date.now();
+  clock.start(now);
+  if (log) addStep(log, pos, input, now);
   renderTime();
   board.layout();
   drawZones?.(board.zoneLayout());
   navigator.vibrate?.(5);
-  if (puzzle.isSolved()) finishGame();
+  if (puzzle.isSolved()) finishGame(now);
   else saveGame();
   return true;
 }
 
-/** Slides whichever tile can move in `dir`. */
-function slide(dir: Dir) {
-  if (puzzle.isSolved()) return;
+/** Slides whichever tile can move in `dir`. False if none can. */
+function slide(dir: Dir, input: Input): boolean {
   drag.cancel();
   flashCue(dir);
-  if (!move(puzzle.tileFor(dir))) board.bump(dir);
+  return move(puzzle.tileFor(dir), input);
 }
 
 function flashCue(dir: Dir) {
@@ -158,14 +178,14 @@ function flashCue(dir: Dir) {
   );
 }
 
-function finishGame() {
-  clock.stop();
+function finishGame(now: number) {
+  clock.stop(now);
   renderTime();
   cooldown.clear();
   setGame(null);
 
   const time = clock.elapsed;
-  const beat = recordResult(puzzle.n, time, moves);
+  const beat = recordResult(puzzle.n, time, moves, (log && encodeReplay(log)) ?? undefined);
   $("#win-time").textContent = formatTime(time);
   $("#win-moves").textContent = String(moves);
   $("#win-time-best").classList.toggle("earned", beat.time);
@@ -198,7 +218,7 @@ area.addEventListener("pointerdown", (e) => {
   // tap on its zone, and one still sliding out of the empty slot doesn't block it.
   const pos = inHole(layout, x, y) ? -1 : board.posOf(e.target);
   if (puzzle.stepToBlank(pos)) drag.begin(e, puzzle, pos);
-  else slide(zoneAt(layout, x, y));
+  else slide(zoneAt(layout, x, y), e.isTrusted ? "zone" : "script");
 });
 
 const KEY_DIRS: Record<string, Dir> = {
@@ -213,12 +233,13 @@ const KEY_DIRS: Record<string, Dir> = {
 };
 
 document.addEventListener("keydown", (e) => {
-  if (game.hidden || winDialog.open || confirmDialog.open) return;
+  if (game.hidden || puzzle.isSolved() || winDialog.open || confirmDialog.open) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const dir = KEY_DIRS[e.key.toLowerCase()];
   if (!dir) return;
   e.preventDefault();
-  slide(dir);
+  // Only keys get a nudge when nothing can move; on touch it felt like a telling-off.
+  if (!slide(dir, e.isTrusted ? "key" : "script")) board.bump(dir);
 });
 
 /* ───────────── page zoom ───────────── */

@@ -23,12 +23,12 @@ export class GameClock {
   }
 
   /** Does nothing if already started. */
-  start(): void {
-    this.startedAt ??= Date.now();
+  start(now = Date.now()): void {
+    this.startedAt ??= now;
   }
 
-  stop(): void {
-    this.stoppedAt ??= Date.now();
+  stop(now = Date.now()): void {
+    this.stoppedAt ??= now;
   }
 }
 

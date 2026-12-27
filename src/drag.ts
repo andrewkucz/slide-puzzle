@@ -1,5 +1,6 @@
 import type { BoardView } from "./board.ts";
 import type { Puzzle } from "./puzzle.ts";
+import type { Input } from "./replay/replay.ts";
 
 const DRAG_START = 6; // px along the tile's path before a press becomes a drag
 const SWIPE_AWAY = 14; // px across it before a press stops counting as a tap
@@ -24,16 +25,20 @@ interface Press {
   velocity: number;
   movedAt: number;
   isTap: boolean;
+  /** False if a script made the event rather than a person. */
+  trusted: boolean;
 }
+
+type OnMove = (pos: number, input: Input) => void;
 
 /** Lets a tile that can move be tapped, dragged or flicked toward the gap. */
 export class TileDrag {
   private readonly area: HTMLElement;
   private readonly board: BoardView;
-  private readonly onMove: (pos: number) => void;
+  private readonly onMove: OnMove;
   private press: Press | null = null;
 
-  constructor(area: HTMLElement, board: BoardView, onMove: (pos: number) => void) {
+  constructor(area: HTMLElement, board: BoardView, onMove: OnMove) {
     this.area = area;
     this.board = board;
     this.onMove = onMove;
@@ -67,6 +72,7 @@ export class TileDrag {
       velocity: 0,
       movedAt: e.timeStamp,
       isTap: true,
+      trusted: e.isTrusted,
     };
     this.area.setPointerCapture(e.pointerId);
   }
@@ -118,6 +124,7 @@ export class TileDrag {
       tile.classList.remove("dragging");
       tile.style.removeProperty(`--d${press.axis}`);
     }
-    if (commit) this.onMove(press.pos);
+    if (!commit) return;
+    this.onMove(press.pos, press.trusted ? (press.isTap ? "tile" : "drag") : "script");
   }
 }

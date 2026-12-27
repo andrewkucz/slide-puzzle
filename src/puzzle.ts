@@ -40,14 +40,15 @@ export class Puzzle {
    * A random *solvable* layout: an even permutation of the tiles
    * with the blank in the corner (always solvable), then a random walk of the
    * blank, which preserves solvability and moves the gap off the corner.
+   * Replays rebuild boards from here, so any change needs a new replay version.
    */
-  static shuffled(n: number): Puzzle {
+  static shuffled(n: number, random: () => number = Math.random): Puzzle {
     const count = n * n;
     for (;;) {
       const values = Array.from({ length: count - 1 }, (_, i) => i + 1);
       let swaps = 0;
       for (let i = values.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(random() * (i + 1));
         if (i !== j) {
           [values[i], values[j]] = [values[j], values[i]];
           swaps++;
@@ -61,7 +62,7 @@ export class Puzzle {
         const options = (["up", "down", "left", "right"] as Dir[]).filter(
           (d) => d !== (last && OPPOSITE[last]) && p.tileFor(d) >= 0,
         );
-        const d = options[Math.floor(Math.random() * options.length)];
+        const d = options[Math.floor(random() * options.length)];
         p.moveAt(p.tileFor(d));
         last = d;
       }
