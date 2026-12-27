@@ -418,6 +418,24 @@ h1 {
   display: none;
 }
 
+/* The small X inside the empty slot. */
+.zones .hole {
+  position: absolute;
+  left: var(--hole-x);
+  top: var(--hole-y);
+  width: var(--hole-side);
+  height: var(--hole-side);
+}
+
+.zones .hole path {
+  display: inline;
+}
+
+.area:is([data-corner="tl"], [data-corner="br"]) .zones .hole .diag-fwd,
+.area:is([data-corner="tr"], [data-corner="bl"]) .zones .hole .diag-back {
+  display: none;
+}
+
 /* Zoomed in somehow: give pinch and drag back to the browser so players can get out. */
 .zoomed .area {
   touch-action: manipulation;

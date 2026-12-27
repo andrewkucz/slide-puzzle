@@ -299,9 +299,37 @@ function cornerZone(corner: Corner, fx: number, fy: number): Dir {
   return left ? "left" : "right";
 }
 
+/** The empty slot's square, in px from the game area's top-left corner. */
+function holeRect(): { x: number; y: number; side: number } {
+  const tile = tileEls[1];
+  const gap = tile.offsetLeft;
+  const pitch = tile.offsetWidth + gap;
+  return {
+    x: board.offsetLeft + gap + puzzle.col(puzzle.blank) * pitch,
+    y: board.offsetTop + gap + puzzle.row(puzzle.blank) * pitch,
+    side: tile.offsetWidth,
+  };
+}
+
+/** Four triangles split by an X. */
+function crossZone(fx: number, fy: number): Dir {
+  if (Math.abs(fy - 0.5) > Math.abs(fx - 0.5)) return fy < 0.5 ? "up" : "down";
+  return fx < 0.5 ? "left" : "right";
+}
+
 /** `x` and `y` are px from the game area's top-left corner. */
 function zoneAt(x: number, y: number, width: number, height: number): Dir {
   const corner = blankCorner();
+
+  // The empty slot has its own small X. In a corner, its two dead triangles
+  // join the working ones, just like the zones around the board.
+  const hole = holeRect();
+  const hx = (x - hole.x) / hole.side;
+  const hy = (y - hole.y) / hole.side;
+  if (hx >= 0 && hx <= 1 && hy >= 0 && hy <= 1) {
+    return corner ? cornerZone(corner, hx, hy) : crossZone(hx, hy);
+  }
+
   if (corner) return cornerZone(corner, x / width, y / height);
   if (x >= width * GUTTER && x <= width * (1 - GUTTER)) {
     const { up, down } = zoneLines();
@@ -316,6 +344,10 @@ function drawZones() {
   if (!tileEls[1]) return;
   const { up, down } = zoneLines();
   area.dataset.corner = blankCorner() ?? "";
+  const hole = holeRect();
+  area.style.setProperty("--hole-x", `${hole.x}px`);
+  area.style.setProperty("--hole-y", `${hole.y}px`);
+  area.style.setProperty("--hole-side", `${hole.side}px`);
   area.style.setProperty("--gutter", `${GUTTER * 100}%`);
   area.style.setProperty("--up", `${up}px`);
   area.style.setProperty("--down", `${down}px`);
@@ -426,13 +458,19 @@ area.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse" && e.button !== 0) return;
   e.preventDefault();
 
-  // Pressing a tile that can move taps or drags it (and any tiles between it and
-  // the gap). A stuck tile is just a tap on whichever zone it sits in.
-  const tile = (e.target as Element).closest<HTMLElement>(".tile");
-  if (tile && !solved && (drag || startDrag(e, tile))) return;
-
   const r = area.getBoundingClientRect();
-  slide(zoneAt(e.clientX - r.left, e.clientY - r.top, r.width, r.height));
+  const x = e.clientX - r.left;
+  const y = e.clientY - r.top;
+
+  // Pressing a tile that can move taps or drags it (and any tiles between it and
+  // the gap). A stuck tile is just a tap on whichever zone it sits in. A tile
+  // still sliding out of the empty slot doesn't block a press on the slot.
+  const hole = holeRect();
+  const inHole = x >= hole.x && x <= hole.x + hole.side && y >= hole.y && y <= hole.y + hole.side;
+  const tile = (e.target as Element).closest<HTMLElement>(".tile");
+  if (tile && !inHole && !solved && (drag || startDrag(e, tile))) return;
+
+  slide(zoneAt(x, y, r.width, r.height));
 });
 
 // iOS Safari ignores `user-scalable=no` and can still double-tap zoom, so cancel
