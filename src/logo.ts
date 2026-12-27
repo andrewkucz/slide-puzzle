@@ -26,7 +26,21 @@ export function createLogo(el: HTMLElement): (n: number) => void {
     const last = (n - 1) * LARGEST + n - 1;
     cells.forEach((cell, i) => cell.classList.toggle("empty", i === last || i === last - 1));
     place(mover, n - 2, n - 1);
+    holdSlide(mover);
   };
+}
+
+/**
+ * Restarts the pause the tile is in, so it doesn't slide in the middle of a zoom.
+ * The pauses are the flat parts of the logo-slide keyframes.
+ */
+function holdSlide(mover: HTMLElement): void {
+  const loop = mover.getAnimations({ subtree: true }).find((a) => a instanceof CSSAnimation);
+  const timing = loop?.effect?.getComputedTiming();
+  if (!loop || typeof timing?.progress !== "number") return;
+  const { progress, duration } = timing;
+  if (progress < 0.35 || progress > 0.95) loop.currentTime = 0;
+  else if (progress > 0.45 && progress < 0.85) loop.currentTime = Number(duration) * 0.45;
 }
 
 function makeCell(col: number, row: number): HTMLElement {
