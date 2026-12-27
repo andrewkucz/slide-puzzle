@@ -21,3 +21,7 @@ pnpm test    # run the unit tests
 pnpm check   # format, lint and type-check
 pnpm build   # build to dist/
 ```
+
+## License
+
+[MIT](LICENSE)
