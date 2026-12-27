@@ -107,6 +107,7 @@ function buildBoard() {
   }
   board.replaceChildren(frag);
   layout();
+  drawZones();
 
   // Entrance: tiles pop in as a diagonal wave from the top-left.
   if (!reducedMotion.matches) {
@@ -195,21 +196,6 @@ function bump(dir: Dir) {
   );
 }
 
-/** Tapped a tile that isn't in line with the gap. */
-function shake(tile: HTMLElement) {
-  if (reducedMotion.matches) return;
-  tile.firstElementChild!.animate(
-    [
-      { transform: "translateX(0)" },
-      { transform: "translateX(-3px)" },
-      { transform: "translateX(3px)" },
-      { transform: "translateX(-2px)" },
-      { transform: "translateX(0)" },
-    ],
-    { duration: 260, easing: "ease-out" },
-  );
-}
-
 /* ───────────── win ───────────── */
 
 function onSolved() {
@@ -276,20 +262,39 @@ function hideWin() {
 /* ───────────── tap zones ───────────── */
 
 const GUTTER = 0.15; // full-height left / right strips, as a fraction of the width
-const BAND = 0.25; // up / down bands between the gutters, as a fraction of the height
 
-/** `x` and `y` are fractions (0..1) of the game area. */
-function zoneAt(x: number, y: number): Dir {
-  if (x >= GUTTER && x <= 1 - GUTTER) {
-    if (y < BAND) return "up";
-    if (y > 1 - BAND) return "down";
-  }
-  return x < 0.5 ? "left" : "right";
+/**
+ * Where the up and down zones end, in px from the top of the game area: through
+ * the middle of the top and bottom rows of tiles.
+ */
+function zoneLines(): { up: number; down: number } {
+  const tile = tileEls[1];
+  // offset* ignores transforms, so animations in flight don't skew the lines.
+  const half = tile.offsetTop + tile.offsetHeight / 2; // offsetTop is the board gap
+  return { up: board.offsetTop + half, down: board.offsetTop + board.offsetHeight - half };
 }
 
-// Debug lines follow the same numbers as the hit test.
-area.style.setProperty("--gutter", `${GUTTER * 100}%`);
-area.style.setProperty("--band", `${BAND * 100}%`);
+/** `x` and `y` are px from the game area's top-left corner. */
+function zoneAt(x: number, y: number, width: number): Dir {
+  if (x >= width * GUTTER && x <= width * (1 - GUTTER)) {
+    const { up, down } = zoneLines();
+    if (y < up) return "up";
+    if (y > down) return "down";
+  }
+  return x < width / 2 ? "left" : "right";
+}
+
+/** Keeps the debug lines on the same numbers as the hit test. */
+function drawZones() {
+  if (!tileEls[1]) return;
+  const { up, down } = zoneLines();
+  area.style.setProperty("--gutter", `${GUTTER * 100}%`);
+  area.style.setProperty("--up", `${up}px`);
+  area.style.setProperty("--down", `${down}px`);
+}
+
+// Fires when the game screen is shown, and on rotation or window resizes.
+new ResizeObserver(drawZones).observe(area);
 
 /* ───────────── drag ───────────── */
 
@@ -393,17 +398,13 @@ area.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse" && e.button !== 0) return;
   e.preventDefault();
 
-  // Pressing a tile taps or drags it (and any tiles between it and the gap).
+  // Pressing a tile that can move taps or drags it (and any tiles between it and
+  // the gap). A stuck tile is just a tap on whichever zone it sits in.
   const tile = (e.target as Element).closest<HTMLElement>(".tile");
-  if (tile && !solved) {
-    if (!drag && !startDrag(e, tile)) shake(tile);
-    return;
-  }
+  if (tile && !solved && (drag || startDrag(e, tile))) return;
 
-  // Elsewhere: the tap zone decides the direction.
   const r = area.getBoundingClientRect();
-  const dir = zoneAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
-  slide(dir);
+  slide(zoneAt(e.clientX - r.left, e.clientY - r.top, r.width));
 });
 
 // iOS Safari ignores `user-scalable=no` and can still double-tap zoom, so cancel

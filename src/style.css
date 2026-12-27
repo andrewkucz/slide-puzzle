@@ -351,16 +351,16 @@ h1 {
   height: 1px;
 }
 .band-up {
-  top: var(--band);
+  top: var(--up);
 }
 .band-down {
-  bottom: var(--band);
+  top: var(--down);
 }
 
 .middle {
   left: 50%;
-  top: var(--band);
-  bottom: var(--band);
+  top: var(--up);
+  height: calc(var(--down) - var(--up));
   width: 1px;
 }
 
