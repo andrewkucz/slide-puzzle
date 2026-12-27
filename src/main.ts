@@ -107,7 +107,6 @@ function buildBoard() {
   }
   board.replaceChildren(frag);
   layout();
-  drawZones();
 
   // Entrance: tiles pop in as a diagonal wave from the top-left.
   if (!reducedMotion.matches) {
@@ -137,6 +136,7 @@ function layout() {
     el.style.setProperty("--x", String(puzzle.col(pos)));
     el.style.setProperty("--y", String(puzzle.row(pos)));
   });
+  drawZones();
 }
 
 function move(pos: number): boolean {
@@ -274,8 +274,35 @@ function zoneLines(): { up: number; down: number } {
   return { up: board.offsetTop + half, down: board.offsetTop + board.offsetHeight - half };
 }
 
+type Corner = "tl" | "tr" | "bl" | "br";
+
+/** Which board corner the empty slot is in, if it is in one. */
+function blankCorner(): Corner | null {
+  const r = puzzle.row(puzzle.blank);
+  const c = puzzle.col(puzzle.blank);
+  const last = size - 1;
+  if ((r !== 0 && r !== last) || (c !== 0 && c !== last)) return null;
+  return `${r === 0 ? "t" : "b"}${c === 0 ? "l" : "r"}`;
+}
+
+/**
+ * With the gap in a corner only two directions can move, so the area is halved
+ * by the diagonal through that corner. Each working side keeps its meaning and
+ * takes over the dead side next to it, so every tap moves a tile.
+ * `fx` and `fy` are fractions (0..1) of the game area.
+ */
+function cornerZone(corner: Corner, fx: number, fy: number): Dir {
+  const top = corner[0] === "t";
+  const left = corner[1] === "l";
+  const above = fy < (top === left ? fx : 1 - fx);
+  if (above === top) return top ? "up" : "down";
+  return left ? "left" : "right";
+}
+
 /** `x` and `y` are px from the game area's top-left corner. */
-function zoneAt(x: number, y: number, width: number): Dir {
+function zoneAt(x: number, y: number, width: number, height: number): Dir {
+  const corner = blankCorner();
+  if (corner) return cornerZone(corner, x / width, y / height);
   if (x >= width * GUTTER && x <= width * (1 - GUTTER)) {
     const { up, down } = zoneLines();
     if (y < up) return "up";
@@ -288,6 +315,7 @@ function zoneAt(x: number, y: number, width: number): Dir {
 function drawZones() {
   if (!tileEls[1]) return;
   const { up, down } = zoneLines();
+  area.dataset.corner = blankCorner() ?? "";
   area.style.setProperty("--gutter", `${GUTTER * 100}%`);
   area.style.setProperty("--up", `${up}px`);
   area.style.setProperty("--down", `${down}px`);
@@ -404,7 +432,7 @@ area.addEventListener("pointerdown", (e) => {
   if (tile && !solved && (drag || startDrag(e, tile))) return;
 
   const r = area.getBoundingClientRect();
-  slide(zoneAt(e.clientX - r.left, e.clientY - r.top, r.width));
+  slide(zoneAt(e.clientX - r.left, e.clientY - r.top, r.width, r.height));
 });
 
 // iOS Safari ignores `user-scalable=no` and can still double-tap zoom, so cancel

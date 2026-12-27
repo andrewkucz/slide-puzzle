@@ -386,6 +386,38 @@ h1 {
   right: 2px;
 }
 
+/* Gap in a corner: one diagonal replaces the straight lines. */
+.zones svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+
+.zones path {
+  display: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.area[data-corner="tl"] .diag-back,
+.area[data-corner="br"] .diag-back,
+.area[data-corner="tr"] .diag-fwd,
+.area[data-corner="bl"] .diag-fwd {
+  display: inline;
+}
+
+.area:is([data-corner="tl"], [data-corner="tr"], [data-corner="bl"], [data-corner="br"]) .zones i,
+.area:is([data-corner="tl"], [data-corner="tr"]) .z-down,
+.area:is([data-corner="bl"], [data-corner="br"]) .z-up,
+.area:is([data-corner="tl"], [data-corner="bl"]) .z-right,
+.area:is([data-corner="tr"], [data-corner="br"]) .z-left {
+  display: none;
+}
+
 /* Zoomed in somehow: give pinch and drag back to the browser so players can get out. */
 .zoomed .area {
   touch-action: manipulation;
