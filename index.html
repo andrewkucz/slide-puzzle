@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0c0d11" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Slide" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Slide</title>
+  </head>
+  <body>
+    <section id="menu" class="screen menu">
+      <div class="menu-inner">
+        <div class="logo" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="logo-mover"></i>
+        </div>
+        <h1>Slide</h1>
+
+        <div class="seg" role="radiogroup" aria-label="Board size">
+          <span class="seg-thumb"></span>
+          <button type="button" role="radio" data-size="4">4 × 4</button>
+          <button type="button" role="radio" data-size="5">5 × 5</button>
+          <button type="button" role="radio" data-size="6">6 × 6</button>
+        </div>
+
+        <dl class="best">
+          <div>
+            <dt>Best time</dt>
+            <dd id="best-time">—</dd>
+          </div>
+          <div>
+            <dt>Fewest moves</dt>
+            <dd id="best-moves">—</dd>
+          </div>
+        </dl>
+
+        <button id="play" type="button" class="btn primary">Play</button>
+      </div>
+    </section>
+
+    <section id="game" class="screen game" hidden>
+      <header class="bar">
+        <button id="back" type="button" class="icon-btn" aria-label="Back to menu">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <div class="stats">
+          <div class="stat">
+            <span class="label">Moves</span>
+            <span id="moves" class="value">0</span>
+          </div>
+          <div class="stat">
+            <span class="label">Time</span>
+            <span id="time" class="value">0:00.0</span>
+          </div>
+        </div>
+        <button id="restart" type="button" class="icon-btn" aria-label="New shuffle">
+          <svg viewBox="0 0 24 24">
+            <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+            <path d="M20 4v4.5h-4.5" />
+          </svg>
+        </button>
+      </header>
+
+      <main id="area" class="area">
+        <span class="cue" data-dir="up"
+          ><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg
+        ></span>
+        <span class="cue" data-dir="down"
+          ><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg
+        ></span>
+        <span class="cue" data-dir="left"
+          ><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg
+        ></span>
+        <span class="cue" data-dir="right"
+          ><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg
+        ></span>
+        <div id="board" class="board"></div>
+      </main>
+
+      <p class="hint">Tap a side to slide that way · tap a tile to move it</p>
+    </section>
+
+    <div id="win" class="win" hidden>
+      <div class="sheet" role="dialog" aria-labelledby="win-title">
+        <h2 id="win-title">Solved</h2>
+        <div class="results">
+          <div class="result">
+            <span class="label">Time</span>
+            <span id="win-time" class="value">0:00.0</span>
+            <span id="win-time-best" class="badge">New best</span>
+          </div>
+          <div class="result">
+            <span class="label">Moves</span>
+            <span id="win-moves" class="value">0</span>
+            <span id="win-moves-best" class="badge">New best</span>
+          </div>
+        </div>
+        <button id="again" type="button" class="btn primary">Play again</button>
+        <button id="to-menu" type="button" class="btn ghost">Menu</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
