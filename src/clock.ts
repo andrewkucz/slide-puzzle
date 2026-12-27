@@ -1,0 +1,43 @@
+/**
+ * Real time since a game started. It works from the time of day rather than a
+ * running counter, so it keeps counting with the tab hidden, the phone asleep or
+ * the page closed: rebuild it from a saved `startedAt` and it picks up the rest.
+ */
+export class GameClock {
+  /** Epoch ms, or null before the first move. */
+  startedAt: number | null;
+  private stoppedAt: number | null = null;
+
+  constructor(startedAt: number | null = null) {
+    this.startedAt = startedAt;
+  }
+
+  get running(): boolean {
+    return this.startedAt !== null && this.stoppedAt === null;
+  }
+
+  get elapsed(): number {
+    if (this.startedAt === null) return 0;
+    // Never negative, even if the device clock was moved back.
+    return Math.max((this.stoppedAt ?? Date.now()) - this.startedAt, 0);
+  }
+
+  /** Does nothing if already started. */
+  start(): void {
+    this.startedAt ??= Date.now();
+  }
+
+  stop(): void {
+    this.stoppedAt ??= Date.now();
+  }
+}
+
+/** 83456 → "1:23.4", and from an hour up 3683456 → "1:01:23" */
+export function formatTime(ms: number): string {
+  const total = Math.floor(ms / 1000);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor(total / 60) % 60;
+  const seconds = String(total % 60).padStart(2, "0");
+  if (hours) return `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`;
+  return `${minutes}:${seconds}.${Math.floor(ms / 100) % 10}`;
+}

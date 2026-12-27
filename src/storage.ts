@@ -7,6 +7,7 @@ export const SIZES = [4, 5, 6];
 
 const BEST_KEY = "slide:best:v1";
 const SIZE_KEY = "slide:size:v1";
+const GAME_KEY = "slide:game:v1";
 const LOCK_KEY = "slide:shuffle-lock:v1";
 
 function read<T>(key: string, fallback: T): T {
@@ -57,6 +58,29 @@ export function getSize(): number {
 
 export function setSize(size: number): void {
   write(SIZE_KEY, size);
+}
+
+/** An unfinished game. */
+export interface SavedGame {
+  tiles: number[];
+  moves: number;
+  /** Epoch ms of the first move, or null before it. */
+  startedAt: number | null;
+}
+
+export function getGame(): SavedGame | null {
+  const game = read<SavedGame | null>(GAME_KEY, null);
+  const valid =
+    Array.isArray(game?.tiles) &&
+    SIZES.includes(Math.sqrt(game.tiles.length)) &&
+    Number.isFinite(game.moves) &&
+    (game.startedAt === null || Number.isFinite(game.startedAt));
+  return valid ? game : null;
+}
+
+/** Pass null once the game is over. */
+export function setGame(game: SavedGame | null): void {
+  write(GAME_KEY, game);
 }
 
 /** When the next shuffle is allowed (epoch ms). Stored so a reload can't skip the wait. */

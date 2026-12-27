@@ -1,12 +1,12 @@
 import "./style.css";
 import { BoardView } from "./board.ts";
+import { formatTime, GameClock } from "./clock.ts";
 import { Cooldown } from "./cooldown.ts";
 import { createZoneOverlay } from "./debug-zones.ts";
 import { TileDrag } from "./drag.ts";
 import { animate, EASE_OUT, toward } from "./motion.ts";
 import { Puzzle, type Dir } from "./puzzle.ts";
-import { formatTime, Stopwatch } from "./stopwatch.ts";
-import { getBest, getSize, recordResult, setSize, SIZES } from "./storage.ts";
+import { getBest, getGame, getSize, recordResult, setGame, setSize, SIZES } from "./storage.ts";
 import { inHole, zoneAt } from "./zones.ts";
 
 /** Debug: draws the tap zones on screen. */
@@ -21,20 +21,26 @@ const area = $("#area");
 const movesEl = $("#moves");
 const timeEl = $("#time");
 const hint = $("#hint");
+const continueBtn = $<HTMLButtonElement>("#continue");
 const playBtn = $<HTMLButtonElement>("#play");
 const restartBtn = $<HTMLButtonElement>("#restart");
 const winDialog = $<HTMLDialogElement>("#win");
 const confirmDialog = $<HTMLDialogElement>("#confirm");
 const sizeButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-size]")];
 
+const saved = getGame();
+const restored = saved && Puzzle.restore(saved.tiles);
+
+/** Board size for the next new game. */
 let size = getSize();
-let puzzle = Puzzle.solved(size);
-let moves = 0;
+let puzzle = restored ?? Puzzle.solved(size);
+let moves = restored ? saved.moves : 0;
+let clock = new GameClock(restored ? saved.startedAt : null);
 let winTimer = 0;
+let cooldownLeft = 0; // seconds
 
 const board = new BoardView($("#board"), area);
 const drag = new TileDrag(area, board, move);
-const watch = new Stopwatch();
 const drawZones = SHOW_ZONES ? createZoneOverlay(area) : null;
 
 board.show(puzzle);
@@ -45,49 +51,71 @@ let frame = 0;
 
 function renderTime() {
   cancelAnimationFrame(frame);
-  timeEl.textContent = formatTime(watch.elapsed);
-  if (watch.running) frame = requestAnimationFrame(renderTime);
+  timeEl.textContent = formatTime(clock.elapsed);
+  if (clock.running && !game.hidden) frame = requestAnimationFrame(renderTime);
 }
-
-let pausedWhileHidden = false;
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    pausedWhileHidden = watch.running;
-    watch.stop();
-  } else if (pausedWhileHidden) {
-    pausedWhileHidden = false;
-    watch.start();
-  }
-  renderTime();
-});
 
 /* ───────────── game ───────────── */
 
 const cooldown = new Cooldown(SHUFFLE_COOLDOWN, (seconds) => {
-  const waiting = seconds > 0;
-  playBtn.disabled = restartBtn.disabled = waiting;
-  playBtn.textContent = waiting ? `Play in ${seconds}s` : "Play";
-  restartBtn.dataset.wait = waiting ? String(seconds) : "";
-  restartBtn.ariaLabel = waiting ? `New shuffle in ${seconds}s` : "New shuffle";
+  cooldownLeft = seconds;
+  renderShuffleButtons();
 });
+
+/** There's an unfinished game to go back to. */
+function inProgress() {
+  return !puzzle.isSolved();
+}
+
+function renderShuffleButtons() {
+  const wait = cooldownLeft > 0 ? ` in ${cooldownLeft}s` : "";
+  playBtn.disabled = restartBtn.disabled = wait !== "";
+  playBtn.textContent = (inProgress() ? "New game" : "Play") + wait;
+  restartBtn.dataset.wait = wait && String(cooldownLeft);
+  restartBtn.ariaLabel = `New shuffle${wait}`;
+}
+
+function saveGame() {
+  setGame({ tiles: puzzle.tiles, moves, startedAt: clock.startedAt });
+}
 
 function newGame() {
   leaveBoard();
-  watch.reset();
-  renderTime();
-  moves = 0;
-  movesEl.textContent = "0";
   puzzle = Puzzle.shuffled(size);
+  moves = 0;
+  clock = new GameClock();
+  saveGame();
+  openBoard();
+  cooldown.start();
+}
+
+function continueGame() {
+  size = puzzle.n;
+  setSize(size);
+  openBoard();
+}
+
+/** Shows the current game. */
+function openBoard() {
+  if (game.hidden) show(game);
+  movesEl.textContent = String(moves);
+  renderTime();
   board.show(puzzle);
   drawZones?.(board.zoneLayout());
-  cooldown.start();
+}
+
+/** Deals a new board, asking first if that would lose a game. */
+function requestNewGame() {
+  drag.cancel();
+  // The timer keeps running, so the dialog can't be used as a pause.
+  if (inProgress()) openDialog(confirmDialog);
+  else newGame();
 }
 
 /** Stops anything still in flight on the current board. */
 function leaveBoard() {
   drag.cancel();
   clearTimeout(winTimer);
-  watch.stop();
   winDialog.close();
   confirmDialog.close();
 }
@@ -100,12 +128,13 @@ function move(pos: number): boolean {
 
   moves += count;
   movesEl.textContent = String(moves);
-  watch.start();
+  clock.start();
   renderTime();
   board.layout();
   drawZones?.(board.zoneLayout());
   navigator.vibrate?.(5);
   if (puzzle.isSolved()) finishGame();
+  else saveGame();
   return true;
 }
 
@@ -130,12 +159,13 @@ function flashCue(dir: Dir) {
 }
 
 function finishGame() {
-  watch.stop();
+  clock.stop();
   renderTime();
   cooldown.clear();
+  setGame(null);
 
-  const time = watch.elapsed;
-  const beat = recordResult(size, time, moves);
+  const time = clock.elapsed;
+  const beat = recordResult(puzzle.n, time, moves);
   $("#win-time").textContent = formatTime(time);
   $("#win-moves").textContent = String(moves);
   $("#win-time-best").classList.toggle("earned", beat.time);
@@ -236,6 +266,11 @@ function openDialog(dialog: HTMLDialogElement) {
 function renderMenu() {
   menu.style.setProperty("--size-index", String(SIZES.indexOf(size)));
   for (const b of sizeButtons) b.ariaChecked = String(Number(b.dataset.size) === size);
+  continueBtn.hidden = !inProgress();
+  continueBtn.textContent = `Continue ${puzzle.n} × ${puzzle.n}`;
+  playBtn.classList.toggle("primary", !inProgress());
+  playBtn.classList.toggle("ghost", inProgress());
+  renderShuffleButtons();
   const best = getBest(size);
   $("#best-time").textContent = best.time === undefined ? "—" : formatTime(best.time);
   $("#best-moves").textContent = best.moves === undefined ? "—" : String(best.moves);
@@ -255,22 +290,17 @@ for (const b of sizeButtons) {
   });
 }
 
-playBtn.addEventListener("click", () => {
-  show(game);
-  newGame();
-});
-restartBtn.addEventListener("click", () => {
-  drag.cancel();
-  // Nothing to lose once it's solved. Otherwise ask, and keep the timer running
-  // so the dialog can't be used as a pause.
-  if (puzzle.isSolved()) newGame();
-  else openDialog(confirmDialog);
-});
+continueBtn.addEventListener("click", continueGame);
+playBtn.addEventListener("click", requestNewGame);
+restartBtn.addEventListener("click", requestNewGame);
 $("#back").addEventListener("click", openMenu);
 $("#to-menu").addEventListener("click", openMenu);
 $("#again").addEventListener("click", newGame);
 $("#confirm-yes").addEventListener("click", newGame);
-$("#confirm-no").addEventListener("click", () => confirmDialog.close());
+$("#confirm-no").addEventListener("click", () => {
+  confirmDialog.close();
+  if (game.hidden) continueGame();
+});
 
 // Fires when the game screen is shown, and on rotation or window resizes.
 new ResizeObserver(() => {

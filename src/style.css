@@ -563,7 +563,7 @@ h1 {
   visibility: visible;
 }
 
-.sheet .btn + .btn {
+.btn + .btn {
   margin-top: 6px;
 }
 

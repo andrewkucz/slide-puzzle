@@ -42,3 +42,14 @@ test("tileFor picks the tile that travels in that direction", () => {
   const at = (d: Dir) => p.tileFor(d);
   expect([at("up"), at("down"), at("left"), at("right")]).toEqual([-1, 11, -1, 14]);
 });
+
+test("restore accepts a saved board and rejects broken ones", () => {
+  const p = Puzzle.shuffled(5);
+  const copy = Puzzle.restore(p.tiles);
+  expect(copy).toEqual(p);
+  copy!.moveAt(copy!.tileFor("up") >= 0 ? copy!.tileFor("up") : copy!.tileFor("down"));
+  expect(copy!.tiles).not.toEqual(p.tiles);
+  expect(Puzzle.restore([1, 2, 3])).toBeNull();
+  expect(Puzzle.restore([1, 1, 2, 0])).toBeNull();
+  expect(Puzzle.restore([])).toBeNull();
+});

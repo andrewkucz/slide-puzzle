@@ -29,6 +29,13 @@ export class Puzzle {
     );
   }
 
+  /** Rebuilds a saved board, or returns null if `tiles` isn't a valid one. */
+  static restore(tiles: number[]): Puzzle | null {
+    const n = Math.sqrt(tiles.length);
+    const complete = tiles.every((_, value) => tiles.includes(value));
+    return Number.isInteger(n) && n > 1 && complete ? new Puzzle(n, [...tiles]) : null;
+  }
+
   /**
    * A random *solvable* layout: an even permutation of the tiles
    * with the blank in the corner (always solvable), then a random walk of the
