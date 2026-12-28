@@ -10,7 +10,7 @@ A sliding number puzzle for the browser, built for phones first.
 - Tap or drag a tile, tap a side of the screen, or use the arrow keys or WASD
 - Best times, fewest moves and the game in progress are saved in your browser
 
-It's a static site in plain TypeScript with no runtime dependencies. It has no ads or tracking, and nothing you do in it is sent anywhere.
+It's a static site in plain TypeScript with no runtime dependencies. It has no ads or cookies. Page visits are counted with a self-hosted [Umami](https://umami.is); your games and scores stay in your browser.
 
 ## Development
 
