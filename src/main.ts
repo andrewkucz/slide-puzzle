@@ -1,4 +1,5 @@
 import "./style.css";
+import { trackStart, trackWin } from "./analytics.ts";
 import { BoardView } from "./board.ts";
 import { formatTime, GameClock } from "./clock.ts";
 import { createZoneOverlay } from "./debug-zones.ts";
@@ -164,6 +165,7 @@ function move(pos: number, input: Input): boolean {
   moves += count;
   movesEl.textContent = String(moves);
   const now = Date.now();
+  if (clock.startedAt === null) trackStart(puzzle.n);
   clock.start(now);
   if (log) addStep(log, pos, input, now);
   renderTime();
@@ -202,6 +204,7 @@ function finishGame(now: number) {
   setGame(null);
 
   const time = clock.elapsed;
+  trackWin(puzzle.n, time, moves);
   const beat = recordResult(puzzle.n, time, moves, (log && encodeReplay(log)) ?? undefined);
   $("#win-time").textContent = formatTime(time);
   $("#win-moves").textContent = String(moves);
