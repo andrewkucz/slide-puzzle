@@ -1,6 +1,6 @@
 import { verifyReplay } from "../src/replay/verify.ts";
 import { newSeed, type Seed } from "../src/replay/seed.ts";
-import { isAllowed, isName } from "./names.ts";
+import { isName } from "./names.ts";
 import type { Redis } from "./redis.ts";
 import {
   type ApiError,
@@ -165,7 +165,6 @@ async function claim(
 ): Promise<Response> {
   const { name } = body;
   if (!isName(name)) return fail("bad-request", 400);
-  if (!isAllowed(name)) return fail("name-not-allowed", 422);
 
   const [stored] = await redis(["GETDEL", `win:${id}`]);
   if (typeof stored !== "string") return fail("unknown-game", 404);

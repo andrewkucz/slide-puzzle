@@ -1,9 +1,9 @@
-const A = 65;
-const LETTERS = 26;
+import { CHARACTERS } from "../../server/names.ts";
+
 const HOLD = 350; // ms before a held button repeats
 const REPEAT = 80; // ms between repeats
 
-/** Three letters picked with arrows, like an arcade cabinet. Typing works too. */
+/** Three letters or digits picked with arrows, like an arcade cabinet. Typing works too. */
 export class Initials {
   private readonly slots: HTMLElement[];
 
@@ -13,7 +13,7 @@ export class Initials {
       slot.className = "letter";
       slot.role = "spinbutton";
       slot.tabIndex = 0;
-      slot.ariaLabel = `${label} letter`;
+      slot.ariaLabel = `${label} character`;
       slot.addEventListener("keydown", (e) => this.key(e, slot));
 
       const column = document.createElement("div");
@@ -35,18 +35,18 @@ export class Initials {
   private set(slot: HTMLElement, letter: string): void {
     slot.textContent = letter;
     slot.ariaValueText = letter;
-    slot.ariaValueNow = String(letter.charCodeAt(0) - A + 1);
+    slot.ariaValueNow = String(CHARACTERS.indexOf(letter) + 1);
   }
 
   private turn(slot: HTMLElement, by: number): void {
-    const index = slot.textContent.charCodeAt(0) - A;
-    this.set(slot, String.fromCharCode(A + ((index + by + LETTERS) % LETTERS)));
+    const index = CHARACTERS.indexOf(slot.textContent);
+    this.set(slot, CHARACTERS[(index + by + CHARACTERS.length) % CHARACTERS.length]);
   }
 
   private key(e: KeyboardEvent, slot: HTMLElement): void {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const index = this.slots.indexOf(slot);
-    if (/^[a-z]$/i.test(e.key)) {
+    if (/^[a-z0-9]$/i.test(e.key)) {
       this.set(slot, e.key.toUpperCase());
       this.slots[index + 1]?.focus();
     } else if (e.key === "ArrowUp") this.turn(slot, -1);

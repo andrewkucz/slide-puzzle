@@ -303,8 +303,6 @@ async function claim() {
     renderRank(`${name} is #${place} on the leaderboard`);
     openLeaders(n);
     renderTable(leadersList, entries, place);
-  } else if (result.error === "name-not-allowed") {
-    renderRank("Please pick different letters", true);
   } else if (result.error === "too-many") {
     renderRank("Too many new players from your network today");
   } else if (result.error === "unknown-game") {

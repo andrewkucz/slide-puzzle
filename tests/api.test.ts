@@ -168,15 +168,37 @@ describe("cheating", () => {
 });
 
 describe("input", () => {
-  test("names are three capitals and not rude, and a bad one can be retried", async () => {
+  test("names are three capitals or digits, and a bad one can be retried", async () => {
     const { id, replay } = await playGame();
     const player = newPlayer();
     await post("finish", { id, replay, player });
-    for (const name of ["AB", "ABCD", "abc", "A1C", "<b>", null, 5]) {
+    for (const name of [
+      "AB",
+      "ABCD",
+      "abc",
+      "a1c",
+      "A 1",
+      "A1-",
+      "ÀBC",
+      "１２３",
+      "ABC\n",
+      "",
+      "<b>",
+      null,
+      5,
+      123,
+      ["ABC"],
+    ]) {
       expect((await post("claim", { id, name, player })).status).toBe(400);
     }
-    expect((await post("claim", { id, name: "FUK", player })).body.error).toBe("name-not-allowed");
-    expect((await post("claim", { id, name: "ABC", player })).status).toBe(200);
+    expect((await board()).body.entries).toEqual([]);
+    expect((await post("claim", { id, name: "A1C", player })).status).toBe(200);
+  });
+
+  test("a name can be all digits", async () => {
+    const { claimed } = await submit(300, "007");
+    expect(claimed.status).toBe(200);
+    expect((await board()).body.entries.map((e) => e.name)).toEqual(["007"]);
   });
 
   test("junk is refused", async () => {

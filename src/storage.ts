@@ -1,3 +1,4 @@
+import { isName } from "../server/names.ts";
 import type { GameLog } from "./replay/replay.ts";
 
 export interface Best {
@@ -119,7 +120,7 @@ export function getPlayer(): string {
 /** The last name entered on the leaderboard. */
 export function getName(): string {
   const name = read<unknown>(NAME_KEY, null);
-  return typeof name === "string" && /^[A-Z]{3}$/.test(name) ? name : "AAA";
+  return isName(name) ? name : "AAA";
 }
 
 export function setName(name: string): void {

@@ -34,6 +34,5 @@ export type ApiError =
   | "not-found"
   | "unknown-game" // never dealt, expired or already used
   | "unverified"
-  | "name-not-allowed"
   | "too-many"
   | "unavailable";

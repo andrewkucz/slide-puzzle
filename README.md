@@ -9,7 +9,7 @@ A sliding number puzzle for the browser, built for phones first.
 - 4 × 4, 5 × 5 and 6 × 6 boards, always solvable
 - Tap or drag a tile, tap a side of the screen, or use the arrow keys or WASD
 - Best times, fewest moves and the game in progress are saved in your browser
-- A worldwide top ten for each size, with three-letter names and flags
+- A worldwide top ten for each size, with three-character names and flags
 
 It's plain TypeScript with no runtime dependencies. It has no ads or cookies. A self-hosted [Umami](https://umami.is) counts page visits, games started and games won (with the size, time and moves). Saved games and personal bests stay in your browser.
 
