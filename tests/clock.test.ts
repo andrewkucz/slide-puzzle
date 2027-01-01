@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { formatTime, GameClock } from "../src/clock.ts";
+import { formatSeconds, formatTime, GameClock } from "../src/clock.ts";
 
 beforeEach(() => void vi.useFakeTimers({ now: 1_000_000 }));
 afterEach(() => void vi.useRealTimers());
@@ -32,4 +32,8 @@ test("formats times", () => {
     "1:01:23",
     "25:00:00",
   ]);
+});
+
+test("formats times in whole seconds", () => {
+  expect([0, 83_999, 3_683_456].map(formatSeconds)).toEqual(["0:00", "1:23", "1:01:23"]);
 });

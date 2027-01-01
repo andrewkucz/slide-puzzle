@@ -123,6 +123,20 @@ button:focus-visible {
     0 8px 24px -8px rgb(255 255 255 / 0.25);
 }
 
+.btn.secondary {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.btn .sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
 .btn.ghost {
   color: var(--muted);
 }
@@ -618,6 +632,10 @@ h1 span {
 .btn + .btn,
 #entry + .btn {
   margin-top: 6px;
+}
+
+.btn + .btn.secondary {
+  margin-top: 10px;
 }
 
 /* ───────────── leaderboard ───────────── */

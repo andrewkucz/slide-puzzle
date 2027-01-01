@@ -1,7 +1,7 @@
 import "./style.css";
 import { trackStart, trackWin } from "./analytics.ts";
 import { BoardView } from "./board.ts";
-import { formatTime, GameClock } from "./clock.ts";
+import { formatSeconds, formatTime, GameClock } from "./clock.ts";
 import { createZoneOverlay } from "./debug-zones.ts";
 import { TileDrag } from "./drag.ts";
 import {
@@ -52,6 +52,7 @@ const movesEl = $("#moves");
 const timeEl = $("#time");
 const hint = $("#hint");
 const continueBtn = $<HTMLButtonElement>("#continue");
+const continueTimeEl = $("#continue-time");
 const playBtn = $<HTMLButtonElement>("#play");
 const restartBtn = $<HTMLButtonElement>("#restart");
 const winDialog = $<HTMLDialogElement>("#win");
@@ -94,21 +95,23 @@ let timer = 0;
 let frame = 0;
 
 /**
- * Shows the time and keeps it going. It wakes once per tenth rather than every
- * frame, as setting the text costs a layout even when it hasn't changed. Going
+ * Shows the time and keeps it going, in tenths on the game screen and seconds on
+ * the menu. It wakes once per change rather than every frame, as setting the text costs a layout even when it hasn't changed. Going
  * through a frame pauses it in a hidden tab and catches up as soon as it's shown.
  */
 function renderTime() {
   clearTimeout(timer);
   cancelAnimationFrame(frame);
   const { elapsed } = clock;
-  timeEl.textContent = formatTime(elapsed);
-  if (!clock.running || game.hidden) return;
+  if (game.hidden) continueTimeEl.textContent = formatSeconds(elapsed);
+  else timeEl.textContent = formatTime(elapsed);
+  if (!clock.running) return;
+  const step = game.hidden ? 1000 : 100;
   timer = window.setTimeout(
     () => {
       frame = requestAnimationFrame(renderTime);
     },
-    100 - (elapsed % 100),
+    step - (elapsed % step),
   );
 }
 
@@ -136,7 +139,7 @@ function renderShuffleButtons() {
   playBtn.disabled = restartBtn.disabled = wait !== "";
   playBtn.textContent = (inProgress() ? "New game" : "Play") + wait;
   restartBtn.dataset.wait = wait && String(seconds);
-  restartBtn.ariaLabel = `New shuffle${wait}`;
+  restartBtn.ariaLabel = `New game${wait}`;
 }
 
 function saveGame() {
@@ -426,9 +429,7 @@ function renderMenu() {
   menu.style.setProperty("--size-index", String(SIZES.indexOf(size)));
   for (const b of sizeButtons) b.ariaChecked = String(Number(b.dataset.size) === size);
   continueBtn.hidden = !inProgress();
-  continueBtn.textContent = `Continue ${puzzle.n} × ${puzzle.n}`;
-  playBtn.classList.toggle("primary", !inProgress());
-  playBtn.classList.toggle("ghost", inProgress());
+  $("#continue-size").textContent = `${puzzle.n} × ${puzzle.n}`;
   renderShuffleButtons();
   const best = getBest(size);
   $("#best-time").textContent = best.time === undefined ? "—" : formatTime(best.time);
@@ -439,6 +440,7 @@ function openMenu() {
   leaveBoard();
   renderMenu();
   show(menu);
+  renderTime();
 }
 
 for (const b of sizeButtons) {
@@ -480,4 +482,5 @@ new ResizeObserver(() => {
 }).observe(area);
 
 renderMenu();
+renderTime();
 prepareGame();

@@ -32,12 +32,18 @@ export class GameClock {
   }
 }
 
-/** 83456 → "1:23.4", and from an hour up 3683456 → "1:01:23" */
-export function formatTime(ms: number): string {
+/** 83456 → "1:23", and from an hour up 3683456 → "1:01:23" */
+export function formatSeconds(ms: number): string {
   const total = Math.floor(ms / 1000);
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor(total / 60) % 60;
   const seconds = String(total % 60).padStart(2, "0");
   if (hours) return `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`;
-  return `${minutes}:${seconds}.${Math.floor(ms / 100) % 10}`;
+  return `${minutes}:${seconds}`;
+}
+
+/** Like `formatSeconds`, but with tenths under an hour: 83456 → "1:23.4" */
+export function formatTime(ms: number): string {
+  const time = formatSeconds(ms);
+  return ms < 3_600_000 ? `${time}.${Math.floor(ms / 100) % 10}` : time;
 }

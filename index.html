@@ -83,8 +83,13 @@
           </div>
         </dl>
 
-        <button id="continue" type="button" class="btn primary" hidden>Continue</button>
         <button id="play" type="button" class="btn primary">Play</button>
+        <button id="continue" type="button" class="btn secondary" hidden>
+          Continue
+          <span class="sub"
+            ><span id="continue-size"></span> · <span id="continue-time"></span
+          ></span>
+        </button>
         <button id="open-leaders" type="button" class="btn ghost">Leaderboard</button>
       </div>
     </section>
@@ -104,7 +109,7 @@
             <span id="time" class="value">0:00.0</span>
           </div>
         </div>
-        <button id="restart" type="button" class="icon-btn" aria-label="New shuffle">
+        <button id="restart" type="button" class="icon-btn" aria-label="New game">
           <svg viewBox="0 0 24 24">
             <path d="M20 12a8 8 0 1 1-2.34-5.66" />
             <path d="M20 4v4.5h-4.5" />
@@ -155,10 +160,10 @@
     </dialog>
 
     <dialog id="confirm" class="sheet" aria-labelledby="confirm-title" tabindex="-1">
-      <h2 id="confirm-title">New shuffle?</h2>
+      <h2 id="confirm-title">Start a new game?</h2>
       <p>Your current game will be lost.</p>
       <button id="confirm-no" type="button" class="btn primary">Keep playing</button>
-      <button id="confirm-yes" type="button" class="btn ghost">New shuffle</button>
+      <button id="confirm-yes" type="button" class="btn ghost">New game</button>
     </dialog>
 
     <dialog id="leaders" class="sheet" aria-labelledby="leaders-title" tabindex="-1">
