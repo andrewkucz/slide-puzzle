@@ -103,7 +103,9 @@ function renderTime() {
   clearTimeout(timer);
   cancelAnimationFrame(frame);
   const { elapsed } = clock;
-  if (game.hidden) continueTimeEl.textContent = formatSeconds(elapsed);
+  // Nothing to show on the menu until the first move.
+  const started = clock.startedAt !== null;
+  if (game.hidden) continueTimeEl.textContent = started ? ` · ${formatSeconds(elapsed)}` : "";
   else timeEl.textContent = formatTime(elapsed);
   if (!clock.running) return;
   const step = game.hidden ? 1000 : 100;

@@ -634,8 +634,8 @@ h1 span {
   margin-top: 6px;
 }
 
-.btn + .btn.secondary {
-  margin-top: 10px;
+.menu .btn + .btn {
+  margin-top: 16px;
 }
 
 /* ───────────── leaderboard ───────────── */
