@@ -1,6 +1,6 @@
 import type { Seed } from "../src/replay/seed.ts";
 
-/** Places shown, and what a time has to reach to get on the board. */
+/** Places shown. Times below them still get a rank. */
 export const PLACES = 10;
 
 export interface Dealt {
@@ -9,8 +9,8 @@ export interface Dealt {
 }
 
 export interface Finished {
-  /** Where this time would go on the board, or null if it doesn't get on. */
-  place: number | null;
+  /** Where this time ranks among all those submitted. */
+  place: number;
 }
 
 export interface Entry {
@@ -26,7 +26,9 @@ export interface Board {
 }
 
 export interface Claimed extends Board {
+  /** Can be below the places shown. */
   place: number;
+  entry: Entry;
 }
 
 export type ApiError =

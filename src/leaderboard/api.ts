@@ -1,5 +1,4 @@
 import type { ApiError, Board, Claimed, Dealt, Finished } from "../../server/types.ts";
-import { getPlayer } from "../storage.ts";
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: ApiError | "offline" };
 
@@ -54,10 +53,10 @@ export function startGame(id: string): void {
 }
 
 export const finishGame = (id: string, replay: string): Promise<Result<Finished>> =>
-  post("finish", { id, replay, player: getPlayer() });
+  post("finish", { id, replay });
 
 export const claimPlace = (id: string, name: string): Promise<Result<Claimed>> =>
-  post("claim", { id, name, player: getPlayer() });
+  post("claim", { id, name });
 
 interface Loaded {
   at: number;

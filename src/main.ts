@@ -263,7 +263,7 @@ function finishGame(now: number) {
 
 /* ───────────── leaderboard ───────────── */
 
-/** Shows `note` on the win dialog, and the name entry if there's a place to claim. */
+/** Shows `note` on the win dialog, and the name entry if the time can be submitted. */
 function renderRank(note: string, canClaim = false) {
   rankNote.textContent = note;
   entryEl.hidden = !canClaim;
@@ -287,8 +287,6 @@ async function rankGame(id: string | undefined, replay: string | undefined) {
         ? "Not ranked, as this time couldn't be verified"
         : "Couldn't reach the leaderboard",
     );
-  } else if (result.data.place === null) {
-    renderRank("No new leaderboard place this time");
   } else {
     initials.value = getName();
     renderRank(`You're #${result.data.place} in the world!`, true);
@@ -306,24 +304,25 @@ async function claim() {
   if (log?.id !== id) return;
   if (result.ok) {
     setName(name);
-    const { place, entries } = result.data;
+    const { place, entry, entries } = result.data;
     keepBoard(n, { entries });
-    renderRank(`${name} is #${place} on the leaderboard`);
+    renderRank(`${name} is #${place} in the world`);
     openLeaders(n);
-    renderTable(leadersList, entries, place);
-  } else if (result.error === "too-many") {
-    renderRank("Too many new players from your network today");
+    renderTable(leadersList, entries, { place, entry });
+    leadersList.querySelector(".mine")?.scrollIntoView({ block: "nearest" });
   } else if (result.error === "unknown-game") {
-    renderRank("This place can't be claimed any more");
+    renderRank("This time can't be submitted any more");
   } else {
     renderRank("Couldn't save. Try again?", true);
   }
 }
 
+const LEADERS_NOTE = "Fastest in the world";
+
 /** Opens the leaderboard with its places still blank. */
 function openLeaders(n: number) {
   $("#leaders-title").textContent = `Top ${n} × ${n} times`;
-  leadersNote.textContent = "Each player's best";
+  leadersNote.textContent = LEADERS_NOTE;
   renderTable(leadersList, []);
   openDialog(leadersDialog);
 }
@@ -333,9 +332,7 @@ function renderLeaders(n: number): boolean {
   const latest = latestBoard(n);
   if (!latest) return false;
   renderTable(leadersList, latest.entries);
-  leadersNote.textContent = latest.entries.length
-    ? "Each player's best"
-    : "No times yet. Be the first!";
+  leadersNote.textContent = latest.entries.length ? LEADERS_NOTE : "No times yet. Be the first!";
   return true;
 }
 

@@ -17,7 +17,7 @@ It's plain TypeScript with no runtime dependencies. It has no ads or cookies. A 
 
 The API is one Vercel function (`api/`, `server/`) backed by Upstash Redis. The browser never sends a score. The server picks each board, times the game on its own clock and replays the recorded moves to work out the result, so a made-up or edited time doesn't count. Games that look automated are turned away, though a bot that plays at a human pace can still get through.
 
-Finished games are sent to the server to be checked. Entries that make the board are stored with their name, country (from the IP address), time, moves and replay. IP addresses are only kept for rate limits, for a day at most.
+Finished games are sent to the server to be checked. Any checked time can be submitted with a three-character name, as often as you like. If it's below the top ten, you still see its rank. Submitted games are stored with their name, country (from the IP address), time, moves and replay. Below the top 100, only the time is kept. IP addresses are only kept for rate limits, for 20 minutes at most.
 
 To deploy your own, add Upstash Redis to the Vercel project from the Marketplace. It sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Without them the game still works, but nothing is ranked. `pnpm dev` uses a temporary leaderboard in memory.
 

@@ -12,15 +12,13 @@ import {
   PLACES,
 } from "./types.ts";
 
-const KEPT = 100; // spares, in case any shown are ever deleted
+const KEPT = 100; // places with their details kept. Below that only the time is, for ranking
 
 const GAME_TTL = 24 * 60 * 60; // seconds a dealt board stays playable for a ranked time
 const WIN_TTL = 60 * 60; // seconds to enter a name after winning
 
 const DEAL_WINDOW = 10 * 60; // seconds
 const DEALS_PER_WINDOW = 60; // per IP address
-const DAY = 24 * 60 * 60;
-const NEW_PLAYERS_PER_DAY = 3; // per IP address and size, so one person can't fill the board
 
 const MAX_BODY = 64 * 1024;
 
@@ -50,7 +48,8 @@ const score = ({ time, finishedAt }: Win) => time + finishedAt / 1e13;
  *   deal    the server picks the board
  *   start   sent on the first move, so the server can time the game itself
  *   finish  the recorded moves are checked and timed. Each game counts once
- *   claim   puts a name to the time, if it made the board
+ *   claim   puts a name to the time and adds it to the board, whatever its rank
+ * Like in an arcade, every game is its own entry, so one person can have several.
  */
 export async function handle(request: Request, redis: Redis): Promise<Response> {
   const now = Date.now(); // before anything slow, as games are timed by it
@@ -73,12 +72,11 @@ export async function handle(request: Request, redis: Redis): Promise<Response> 
       await redis(["SET", `start:${body.id}`, now, "EX", GAME_TTL, "NX"]);
       return json({});
     }
-    if (!isId(body.player)) return fail("bad-request", 400);
-    if (action === "finish") return await finish(redis, body, body.id, body.player, now);
+    if (action === "finish") return await finish(redis, body, body.id, now);
     if (action === "claim") {
       const country = request.headers.get("x-vercel-ip-country") ?? "";
       const known = /^[A-Z]{2}$/.test(country) ? country : null;
-      return await claim(redis, body, body.id, body.player, known, ip, now);
+      return await claim(redis, body, body.id, known);
     }
     return fail("not-found", 404);
   } catch (error) {
@@ -125,7 +123,6 @@ async function finish(
   redis: Redis,
   body: Record<string, unknown>,
   id: string,
-  player: string,
   now: number,
 ): Promise<Response> {
   if (typeof body.replay !== "string") return fail("bad-request", 400);
@@ -142,26 +139,18 @@ async function finish(
 
   const { replay, time, moves } = result.verdict;
   const win: Win = { n: replay.n, time, moves, finishedAt: now, replay: body.replay };
-  const [previous, better] = await redis(
-    ["ZSCORE", boardKey(win.n), player],
+  const [better] = await redis(
     ["ZCOUNT", boardKey(win.n), "-inf", `(${score(win)}`],
+    ["SET", `win:${id}`, JSON.stringify(win), "EX", WIN_TTL],
   );
-  const improved = previous === null || score(win) < Number(previous);
-  const place = Number(better) + 1;
-  if (!improved || place > PLACES) return json({ place: null } satisfies Finished);
-
-  await redis(["SET", `win:${id}`, JSON.stringify(win), "EX", WIN_TTL]);
-  return json({ place } satisfies Finished);
+  return json({ place: Number(better) + 1 } satisfies Finished);
 }
 
 async function claim(
   redis: Redis,
   body: Record<string, unknown>,
   id: string,
-  player: string,
   country: string | null,
-  ip: string,
-  now: number,
 ): Promise<Response> {
   const { name } = body;
   if (!isName(name)) return fail("bad-request", 400);
@@ -173,33 +162,31 @@ async function claim(
   const board = boardKey(n);
   const entries = entriesKey(n);
 
-  const [previous] = await redis(["ZSCORE", board, player]);
-  if (
-    previous === null &&
-    (await overLimit(redis, `new:${n}:${ip}`, NEW_PLAYERS_PER_DAY, DAY, now))
-  ) {
-    return fail("too-many", 429);
-  }
+  // The replay isn't shown anywhere, but lets the entry be checked again later.
+  const details = JSON.stringify({ name, country, time, moves, replay });
+  const [, , better, below] = await redis(
+    ["ZADD", board, score(win), id],
+    ["HSET", entries, id, details],
+    ["ZCOUNT", board, "-inf", `(${score(win)}`],
+    ["ZRANGE", board, KEPT, KEPT], // pushed out by this one, if it isn't this one
+  );
+  const dropped = below as string[];
+  if (dropped.length) await redis(["HDEL", entries, ...dropped]);
 
-  // The replay isn't shown anywhere, but lets every entry be checked again later.
-  const entry = JSON.stringify({ name, country, time, moves, replay });
-  const [changed] = await redis(["ZADD", board, "LT", "CH", score(win), player]);
-  if (Number(changed)) await redis(["HSET", entries, player, entry]);
-  const [extra] = await redis(["ZRANGE", board, KEPT, -1]);
-  const dropped = extra as string[];
-  if (dropped.length) await redis(["ZREM", board, ...dropped], ["HDEL", entries, ...dropped]);
-
-  const [better] = await redis(["ZCOUNT", board, "-inf", `(${score(win)}`]);
-  const claimed: Claimed = { place: Number(better) + 1, ...(await readBoard(redis, n)) };
+  const claimed: Claimed = {
+    place: Number(better) + 1,
+    entry: { name, country, time },
+    ...(await readBoard(redis, n)),
+  };
   return json(claimed);
 }
 
 async function readBoard(redis: Redis, n: number): Promise<Board> {
-  const [players] = await redis(["ZRANGE", boardKey(n), 0, PLACES - 1]);
-  const ids = players as string[];
+  const [top] = await redis(["ZRANGE", boardKey(n), 0, PLACES - 1]);
+  const ids = top as string[];
   if (!ids.length) return { entries: [] };
   const [stored] = await redis(["HMGET", entriesKey(n), ...ids]);
-  // Only what the board shows: player ids are private, as they let you replace an entry.
+  // Only what the board shows, so not the replay.
   const entries = (stored as (string | null)[]).flatMap((text) => {
     if (!text) return [];
     const { name, country, time } = JSON.parse(text) as Entry;

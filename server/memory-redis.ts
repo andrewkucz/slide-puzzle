@@ -46,22 +46,14 @@ export function memoryRedis(): Redis {
         expire(key, args[0]);
         return 1;
       case "ZADD": {
-        const [score, member] = args.slice(-2); // always LT CH
-        const set = inside(sets, key);
-        if (Number(score) >= (set.get(member) ?? Infinity)) return 0;
-        set.set(member, Number(score));
+        const [score, member] = args;
+        inside(sets, key).set(member, Number(score));
         return 1;
-      }
-      case "ZSCORE": {
-        const score = inside(sets, key).get(args[0]);
-        return score === undefined ? null : String(score);
       }
       case "ZCOUNT": // always from -inf to an exclusive bound
         return [...inside(sets, key).values()].filter((s) => s < Number(args[1].slice(1))).length;
       case "ZRANGE":
         return ordered(key).slice(Number(args[0]), args[1] === "-1" ? undefined : +args[1] + 1);
-      case "ZREM":
-        return args.filter((member) => inside(sets, key).delete(member)).length;
       case "HSET":
         inside(hashes, key).set(args[0], args[1]);
         return 1;

@@ -9,12 +9,19 @@ function flag(country: string): string {
   return String.fromCodePoint(...[0, 1].map((i) => REGIONAL_A + country.charCodeAt(i) - 65));
 }
 
-/** Every place is always drawn, so nothing moves when the times arrive. */
-export function renderTable(el: HTMLElement, entries: Entry[], mine?: number): void {
-  const rows = Array.from({ length: PLACES }, (_, i) => {
-    const entry: Entry | undefined = entries[i];
+/**
+ * Every place is always drawn, so nothing moves when the times arrive. `mine` is
+ * highlighted, and added at the bottom with its rank if it's below those shown.
+ */
+export function renderTable(
+  el: HTMLElement,
+  entries: Entry[],
+  mine?: { place: number; entry: Entry },
+): void {
+  const drawRow = (place: number, entry?: Entry) => {
     const row = document.createElement("li");
-    row.classList.toggle("mine", i + 1 === mine);
+    row.classList.toggle("mine", place === mine?.place);
+    row.classList.toggle("below", place > PLACES);
     row.classList.toggle("empty", !entry);
 
     const cell = (className: string, text: string) => {
@@ -24,7 +31,7 @@ export function renderTable(el: HTMLElement, entries: Entry[], mine?: number): v
       row.append(span);
       return span;
     };
-    cell("place", String(i + 1));
+    cell("place", String(place));
     const origin = cell("flag", entry ? (entry.country ? flag(entry.country) : "🌐") : "");
     if (entry) {
       origin.role = "img";
@@ -35,6 +42,8 @@ export function renderTable(el: HTMLElement, entries: Entry[], mine?: number): v
     cell("name", entry?.name ?? "---");
     cell("value", entry ? formatTime(entry.time) : "-:--.-");
     return row;
-  });
+  };
+  const rows = Array.from({ length: PLACES }, (_, i) => drawRow(i + 1, entries[i]));
+  if (mine && mine.place > PLACES) rows.push(drawRow(mine.place, mine.entry));
   el.replaceChildren(...rows);
 }

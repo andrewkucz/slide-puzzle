@@ -697,7 +697,7 @@ h1 span {
 
 .leaders li {
   display: grid;
-  grid-template-columns: 28px 32px 1fr auto;
+  grid-template-columns: minmax(28px, auto) 32px 1fr auto;
   align-items: center;
   gap: 8px;
   height: 36px;
@@ -722,6 +722,19 @@ h1 span {
 .leaders .empty {
   color: var(--muted);
   opacity: 0.45;
+}
+
+/* A time past the last place shown, set apart as there can be others between. */
+.leaders .below {
+  position: relative;
+  margin-top: 17px;
+}
+
+.leaders .below::before {
+  content: "";
+  position: absolute;
+  inset: -9px 12px auto;
+  border-top: 1px solid var(--line);
 }
 
 .leaders .mine {
