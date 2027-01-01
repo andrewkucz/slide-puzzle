@@ -7,7 +7,9 @@ import { TileDrag } from "./drag.ts";
 import {
   claimPlace,
   finishGame as submitGame,
-  getBoard,
+  keepBoard,
+  latestBoard,
+  loadBoard,
   prepareGame,
   startGame,
   takeGame,
@@ -305,6 +307,7 @@ async function claim() {
   if (result.ok) {
     setName(name);
     const { place, entries } = result.data;
+    keepBoard(n, { entries });
     renderRank(`${name} is #${place} on the leaderboard`);
     openLeaders(n);
     renderTable(leadersList, entries, place);
@@ -325,14 +328,25 @@ function openLeaders(n: number) {
   openDialog(leadersDialog);
 }
 
+/** Shows the newest leaderboard we have. False if there isn't one yet. */
+function renderLeaders(n: number): boolean {
+  const latest = latestBoard(n);
+  if (!latest) return false;
+  renderTable(leadersList, latest.entries);
+  leadersNote.textContent = latest.entries.length
+    ? "Each player's best"
+    : "No times yet. Be the first!";
+  return true;
+}
+
+/** Usually loaded by the menu already. An older one is shown while it updates. */
 async function showLeaders() {
   const n = size;
   openLeaders(n);
-  const result = await getBoard(n);
+  renderLeaders(n);
+  await loadBoard(n);
   if (!leadersDialog.open || n !== size) return;
-  if (!result.ok) leadersNote.textContent = "Couldn't load the leaderboard";
-  else if (result.data.entries.length) renderTable(leadersList, result.data.entries);
-  else leadersNote.textContent = "No times yet. Be the first!";
+  if (!renderLeaders(n)) leadersNote.textContent = "Couldn't load the leaderboard";
 }
 
 /* ───────────── input ───────────── */
@@ -431,6 +445,7 @@ function renderMenu() {
   menu.style.setProperty("--size-index", String(SIZES.indexOf(size)));
   for (const b of sizeButtons) b.ariaChecked = String(Number(b.dataset.size) === size);
   continueBtn.hidden = !inProgress();
+  void loadBoard(size); // so it's ready if the leaderboard is opened
   $("#continue-size").textContent = `${puzzle.n} × ${puzzle.n}`;
   renderShuffleButtons();
   const best = getBest(size);

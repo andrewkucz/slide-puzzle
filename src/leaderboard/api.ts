@@ -4,6 +4,7 @@ import { getPlayer } from "../storage.ts";
 export type Result<T> = { ok: true; data: T } | { ok: false; error: ApiError | "offline" };
 
 const STALE = 60 * 60 * 1000; // ms before a board fetched in advance is too old to use
+const FRESH = 30 * 1000; // ms a leaderboard is used for before asking again
 const MAX_WAIT = 1000; // ms to hold up a new game for the server
 
 async function call<T>(path: string, init?: RequestInit): Promise<Result<T>> {
@@ -58,4 +59,32 @@ export const finishGame = (id: string, replay: string): Promise<Result<Finished>
 export const claimPlace = (id: string, name: string): Promise<Result<Claimed>> =>
   post("claim", { id, name, player: getPlayer() });
 
-export const getBoard = (n: number): Promise<Result<Board>> => call(`leaderboard?size=${n}`);
+interface Loaded {
+  at: number;
+  request: Promise<Result<Board>>;
+  /** The last one that arrived, kept while a newer one loads. */
+  board?: Board;
+}
+const boards = new Map<number, Loaded>();
+
+/** Fetches a leaderboard, unless it was just fetched or is already on its way. */
+export function loadBoard(n: number): Promise<Result<Board>> {
+  const last = boards.get(n);
+  if (last && Date.now() - last.at < FRESH) return last.request;
+  const request = call<Board>(`leaderboard?size=${n}`).then((result) => {
+    if (result.ok) loaded.board = result.data;
+    else loaded.at = 0; // try again next time
+    return result;
+  });
+  const loaded: Loaded = { at: Date.now(), request, board: last?.board };
+  boards.set(n, loaded);
+  return request;
+}
+
+/** The newest leaderboard that has arrived, if any. */
+export const latestBoard = (n: number): Board | undefined => boards.get(n)?.board;
+
+/** Keeps a leaderboard that came with another answer. */
+export function keepBoard(n: number, board: Board): void {
+  boards.set(n, { at: Date.now(), request: Promise.resolve({ ok: true, data: board }), board });
+}
