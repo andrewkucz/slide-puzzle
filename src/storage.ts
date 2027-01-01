@@ -14,6 +14,8 @@ const BEST_KEY = "slide:best:v1";
 const SIZE_KEY = "slide:size:v1";
 const GAME_KEY = "slide:game:v1";
 const LIMITS_KEY = "slide:shuffle-limits:v1";
+const PLAYER_KEY = "slide:player:v1";
+const NAME_KEY = "slide:name:v1";
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -100,4 +102,26 @@ export function getShuffleLimits(): Record<string, number> {
 
 export function setShuffleLimits(limits: Record<string, number>): void {
   write(LIMITS_KEY, limits);
+}
+
+/**
+ * A random id that ties this browser to its leaderboard entries, so a better
+ * time replaces the old one. Kept private: it's all that proves they're yours.
+ */
+export function getPlayer(): string {
+  const saved = read<string | null>(PLAYER_KEY, null);
+  if (saved) return saved;
+  const player = crypto.randomUUID();
+  write(PLAYER_KEY, player);
+  return player;
+}
+
+/** The last name entered on the leaderboard. */
+export function getName(): string {
+  const name = read<unknown>(NAME_KEY, null);
+  return typeof name === "string" && /^[A-Z]{3}$/.test(name) ? name : "AAA";
+}
+
+export function setName(name: string): void {
+  write(NAME_KEY, name);
 }

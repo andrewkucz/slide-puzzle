@@ -4,6 +4,16 @@ import { BoardView } from "./board.ts";
 import { formatTime, GameClock } from "./clock.ts";
 import { createZoneOverlay } from "./debug-zones.ts";
 import { TileDrag } from "./drag.ts";
+import {
+  claimPlace,
+  finishGame as submitGame,
+  getBoard,
+  prepareGame,
+  startGame,
+  takeGame,
+} from "./leaderboard/api.ts";
+import { Initials } from "./leaderboard/initials.ts";
+import { renderTable } from "./leaderboard/table.ts";
 import { createLogo } from "./logo.ts";
 import { animate, EASE_OUT, toward } from "./motion.ts";
 import { Puzzle, type Dir } from "./puzzle.ts";
@@ -17,7 +27,17 @@ import {
 } from "./replay/replay.ts";
 import { newSeed } from "./replay/seed.ts";
 import { ShuffleLimit } from "./shuffle-limit.ts";
-import { getBest, getGame, getSize, recordResult, setGame, setSize, SIZES } from "./storage.ts";
+import {
+  getBest,
+  getGame,
+  getName,
+  getSize,
+  recordResult,
+  setGame,
+  setName,
+  setSize,
+  SIZES,
+} from "./storage.ts";
 import { inHole, zoneAt } from "./zones.ts";
 
 /** Debug: draws the tap zones on screen. */
@@ -36,6 +56,13 @@ const playBtn = $<HTMLButtonElement>("#play");
 const restartBtn = $<HTMLButtonElement>("#restart");
 const winDialog = $<HTMLDialogElement>("#win");
 const confirmDialog = $<HTMLDialogElement>("#confirm");
+const leadersDialog = $<HTMLDialogElement>("#leaders");
+const leadersList = $("#leaders-list");
+const leadersNote = $("#leaders-note");
+const rankNote = $("#rank-note");
+const entryEl = $("#entry");
+const claimBtn = $<HTMLButtonElement>("#claim");
+const againBtn = $<HTMLButtonElement>("#again");
 const sizeButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-size]")];
 
 const saved = getGame();
@@ -50,12 +77,15 @@ let clock = new GameClock(restored ? saved.startedAt : null);
 let log: GameLog | null = restoreLog();
 let winTimer = 0;
 let waitTimer = 0;
+/** Waiting for the server to pick a board. */
+let dealing = false;
 
 const shuffles = new ShuffleLimit();
 
 const board = new BoardView($("#board"), area);
 const drag = new TileDrag(area, board, move);
 const showLogo = createLogo($("#logo"));
+const initials = new Initials($("#initials"));
 const drawZones = SHOW_ZONES ? createZoneOverlay(area) : null;
 
 /* ───────────── timer ───────────── */
@@ -113,9 +143,15 @@ function saveGame() {
   setGame({ tiles: puzzle.tiles, moves, startedAt: clock.startedAt, log: log ?? undefined });
 }
 
-function newGame() {
+async function newGame() {
+  if (dealing) return;
+  dealing = true;
   leaveBoard();
-  log = { n: size, seed: newSeed(), steps: [], dealtAt: Date.now() };
+  const dealt = await takeGame();
+  dealing = false;
+  // Without the server the game still works, it just isn't ranked.
+  const seed = dealt?.seed ?? newSeed();
+  log = { n: size, seed, steps: [], dealtAt: Date.now(), id: dealt?.id };
   puzzle = deal(log.n, log.seed);
   moves = 0;
   clock = new GameClock();
@@ -145,7 +181,7 @@ function requestNewGame() {
   drag.cancel();
   // The timer keeps running, so the dialog can't be used as a pause.
   if (inProgress()) openDialog(confirmDialog);
-  else newGame();
+  else void newGame();
 }
 
 /** Stops anything still in flight on the current board. */
@@ -158,14 +194,17 @@ function leaveBoard() {
 
 /** Slides the tile at `pos`, and any between it and the gap. */
 function move(pos: number, input: Input): boolean {
-  if (puzzle.isSolved()) return false;
+  if (puzzle.isSolved() || dealing) return false;
   const count = puzzle.moveAt(pos);
   if (!count) return false;
 
   moves += count;
   movesEl.textContent = String(moves);
   const now = Date.now();
-  if (clock.startedAt === null) trackStart(puzzle.n);
+  if (clock.startedAt === null) {
+    trackStart(puzzle.n);
+    if (log?.id) startGame(log.id);
+  }
   clock.start(now);
   if (log) addStep(log, pos, input, now);
   renderTime();
@@ -205,12 +244,92 @@ function finishGame(now: number) {
 
   const time = clock.elapsed;
   trackWin(puzzle.n, time, moves);
-  const beat = recordResult(puzzle.n, time, moves, (log && encodeReplay(log)) ?? undefined);
+  const replay = (log && encodeReplay(log)) ?? undefined;
+  const beat = recordResult(puzzle.n, time, moves, replay);
+  void rankGame(log?.id, replay);
   $("#win-time").textContent = formatTime(time);
   $("#win-moves").textContent = String(moves);
   $("#win-time-best").classList.toggle("earned", beat.time);
   $("#win-moves-best").classList.toggle("earned", beat.moves);
   winTimer = window.setTimeout(() => openDialog(winDialog), board.celebrate());
+}
+
+/* ───────────── leaderboard ───────────── */
+
+/** Shows `note` on the win dialog, and the name entry if there's a place to claim. */
+function renderRank(note: string, canClaim = false) {
+  rankNote.textContent = note;
+  entryEl.hidden = !canClaim;
+  againBtn.classList.toggle("primary", !canClaim);
+  againBtn.classList.toggle("ghost", canClaim);
+}
+
+/** Sends a finished game to be checked. Usually back before the win dialog opens. */
+async function rankGame(id: string | undefined, replay: string | undefined) {
+  if (!id || !replay) {
+    renderRank("Not ranked, as this game started offline");
+    return;
+  }
+  renderRank("Checking the leaderboard…");
+  const result = await submitGame(id, replay);
+  if (log?.id !== id) return; // already on to another game
+  if (!result.ok) {
+    const unverified = result.error === "unverified" || result.error === "unknown-game";
+    renderRank(
+      unverified
+        ? "Not ranked, as this time couldn't be verified"
+        : "Couldn't reach the leaderboard",
+    );
+  } else if (result.data.place === null) {
+    renderRank("No new leaderboard place this time");
+  } else {
+    initials.value = getName();
+    renderRank(`You're #${result.data.place} in the world!`, true);
+  }
+}
+
+async function claim() {
+  const id = log?.id;
+  if (!id) return;
+  const name = initials.value;
+  const { n } = puzzle;
+  claimBtn.disabled = true;
+  const result = await claimPlace(id, name);
+  claimBtn.disabled = false;
+  if (log?.id !== id) return;
+  if (result.ok) {
+    setName(name);
+    const { place, entries } = result.data;
+    renderRank(`${name} is #${place} on the leaderboard`);
+    openLeaders(n);
+    renderTable(leadersList, entries, place);
+  } else if (result.error === "name-not-allowed") {
+    renderRank("Please pick different letters", true);
+  } else if (result.error === "too-many") {
+    renderRank("Too many new players from your network today");
+  } else if (result.error === "unknown-game") {
+    renderRank("This place can't be claimed any more");
+  } else {
+    renderRank("Couldn't save. Try again?", true);
+  }
+}
+
+/** Opens the leaderboard with its places still blank. */
+function openLeaders(n: number) {
+  $("#leaders-title").textContent = `Top ${n} × ${n} times`;
+  leadersNote.textContent = "Each player's best";
+  renderTable(leadersList, []);
+  openDialog(leadersDialog);
+}
+
+async function showLeaders() {
+  const n = size;
+  openLeaders(n);
+  const result = await getBoard(n);
+  if (!leadersDialog.open || n !== size) return;
+  if (!result.ok) leadersNote.textContent = "Couldn't load the leaderboard";
+  else if (result.data.entries.length) renderTable(leadersList, result.data.entries);
+  else leadersNote.textContent = "No times yet. Be the first!";
 }
 
 /* ───────────── input ───────────── */
@@ -337,19 +456,25 @@ playBtn.addEventListener("click", requestNewGame);
 restartBtn.addEventListener("click", requestNewGame);
 $("#back").addEventListener("click", openMenu);
 $("#to-menu").addEventListener("click", openMenu);
-$("#again").addEventListener("click", newGame);
-$("#confirm-yes").addEventListener("click", newGame);
+againBtn.addEventListener("click", () => void newGame());
+$("#confirm-yes").addEventListener("click", () => void newGame());
+claimBtn.addEventListener("click", () => void claim());
+$("#open-leaders").addEventListener("click", () => void showLeaders());
+$("#leaders-close").addEventListener("click", () => leadersDialog.close());
 $("#confirm-no").addEventListener("click", () => {
   confirmDialog.close();
   if (game.hidden) continueGame();
 });
 // Tapping outside closes it too. Not `click`, as touches outside buttons don't
 // send one (see page zoom).
-confirmDialog.addEventListener("pointerup", (e) => {
-  const { left, right, top, bottom } = confirmDialog.getBoundingClientRect();
-  const inside = e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom;
-  if (e.target === confirmDialog && !inside) confirmDialog.close();
-});
+for (const dialog of [confirmDialog, leadersDialog]) {
+  dialog.addEventListener("pointerup", (e) => {
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+    const inside =
+      e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom;
+    if (e.target === dialog && !inside) dialog.close();
+  });
+}
 
 // Fires when the game screen is shown, and on rotation or window resizes.
 new ResizeObserver(() => {
@@ -357,3 +482,4 @@ new ResizeObserver(() => {
 }).observe(area);
 
 renderMenu();
+prepareGame();

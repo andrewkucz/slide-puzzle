@@ -1,21 +1,22 @@
 import { deal, decodeReplay, type Input, type Replay, TICK } from "./replay.ts";
 import type { Seed } from "./seed.ts";
 
-/** What the server knows about a game it handed out. */
+/** What the server knows about a game it handed out. Epoch ms, on its own clock. */
 export interface IssuedGame {
-  n: number;
   seed: Seed;
-  /** Epoch ms on the server's clock. */
   issuedAt: number;
+  /** When it heard about the first move. */
+  startedAt: number;
+  /** When the finished game arrived. */
   receivedAt: number;
 }
 
-/** Worth a closer look. None of these is proof on its own. */
+/** Signs that a person didn't play this. None is proof on its own. */
 export type Flag =
   | "scripted" // the browser reported events no person caused
-  | "keyboard" // not played by tapping or clicking
   | "superhuman-speed"
-  | "mechanical-timing"; // gaps between moves are too even
+  | "mechanical-timing" // gaps between moves are too even
+  | "near-perfect"; // so few moves that a solver probably found them
 
 export interface Verdict {
   replay: Replay;
@@ -27,18 +28,27 @@ export interface Verdict {
   flags: Flag[];
 }
 
-export type Rejection = "not-a-solve" | "wrong-game" | "impossible-time";
+export type Rejection = "not-a-solve" | "wrong-game" | "wrong-time";
 
 const BURST = 20; // moves in a row
 const FASTEST_BURST = 60; // ms per move, averaged over a burst
+const FASTEST_GAME: Record<number, number> = { 4: 6_000, 5: 15_000, 6: 30_000 }; // ms
 const EVENEST = 0.08; // standard deviation of the gaps relative to their mean
+/**
+ * Moves relative to how far the tiles are from home. The shortest solutions
+ * average about 1.4 on 4 × 4 and less on bigger boards. People need far more.
+ */
+const FEWEST_MOVES = 1.6;
+/** How far the replay's clock may be from the server's, for slow connections (ms). */
+const SLACK = 2_000;
 
 /**
  * Checks a submitted replay by playing it again. Time and moves come from the
  * replay itself, so there's no separate score to trust.
  *
  * Without `issued` this only proves the moves solve the seed's board. With it,
- * the player can't have picked an easy board, or claim more time than has passed.
+ * the player can't have picked an easy board, and the time has to match how long
+ * the server saw the game take. A shorter one means the moves were retimed.
  */
 export function verifyReplay(
   text: string,
@@ -48,13 +58,8 @@ export function verifyReplay(
   if (!replay) return { ok: false, reason: "not-a-solve" };
   const { n, seed, steps } = replay;
 
-  if (issued) {
-    if (issued.n !== n || issued.seed !== seed) return { ok: false, reason: "wrong-game" };
-    const window = issued.receivedAt - issued.issuedAt;
-    if (steps.at(-1)!.at * TICK > window) return { ok: false, reason: "impossible-time" };
-  }
-
   const puzzle = deal(n, seed);
+  const distance = puzzle.distance();
   const inputs: Record<Input, number> = { zone: 0, tile: 0, drag: 0, key: 0, script: 0 };
   let moves = 0;
   for (const { pos, input } of steps) {
@@ -63,13 +68,25 @@ export function verifyReplay(
   }
   const times = steps.map((s) => s.at * TICK);
   const time = times.at(-1)! - times[0];
-  return { ok: true, verdict: { replay, time, moves, inputs, flags: findFlags(times, inputs) } };
+
+  if (issued) {
+    if (issued.seed !== seed) return { ok: false, reason: "wrong-game" };
+    const sinceDealt = issued.receivedAt - issued.issuedAt;
+    const played = issued.receivedAt - issued.startedAt;
+    if (times.at(-1)! > sinceDealt + SLACK || Math.abs(played - time) > SLACK) {
+      return { ok: false, reason: "wrong-time" };
+    }
+  }
+
+  const flags = findFlags(times, inputs);
+  if (time < FASTEST_GAME[n] && !flags.includes("superhuman-speed")) flags.push("superhuman-speed");
+  if (moves < distance * FEWEST_MOVES) flags.push("near-perfect");
+  return { ok: true, verdict: { replay, time, moves, inputs, flags } };
 }
 
 function findFlags(times: number[], inputs: Record<Input, number>): Flag[] {
   const flags: Flag[] = [];
   if (inputs.script) flags.push("scripted");
-  if (inputs.key) flags.push("keyboard");
 
   const fast = times.some(
     (t, i) => i + BURST < times.length && times[i + BURST] - t < BURST * FASTEST_BURST,

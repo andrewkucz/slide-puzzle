@@ -31,6 +31,8 @@ export interface Replay {
 export interface GameLog extends Replay {
   /** Epoch ms. */
   dealtAt: number;
+  /** The server's id for the game. Missing if it was dealt offline, so isn't ranked. */
+  id?: string;
 }
 
 /** Bump whenever old replays would no longer decode, including shuffle changes. */

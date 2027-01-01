@@ -142,6 +142,15 @@ export class Puzzle {
     return count;
   }
 
+  /** Total rows and columns between the tiles and where they belong. */
+  distance(): number {
+    return this.tiles.reduce((sum, tile, pos) => {
+      if (!tile) return sum;
+      const rows = Math.abs(this.row(tile - 1) - this.row(pos));
+      return sum + rows + Math.abs(this.col(tile - 1) - this.col(pos));
+    }, 0);
+  }
+
   isSolved(): boolean {
     return this.misplaced() === 0;
   }

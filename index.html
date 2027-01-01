@@ -85,6 +85,7 @@
 
         <button id="continue" type="button" class="btn primary" hidden>Continue</button>
         <button id="play" type="button" class="btn primary">Play</button>
+        <button id="open-leaders" type="button" class="btn ghost">Leaderboard</button>
       </div>
     </section>
 
@@ -144,6 +145,11 @@
           <span id="win-moves-best" class="badge">New best</span>
         </div>
       </div>
+      <p id="rank-note" class="note" role="status"></p>
+      <div id="entry" hidden>
+        <div id="initials" class="initials" role="group" aria-label="Your initials"></div>
+        <button id="claim" type="button" class="btn primary">Add to leaderboard</button>
+      </div>
       <button id="again" type="button" class="btn primary">Play again</button>
       <button id="to-menu" type="button" class="btn ghost">Menu</button>
     </dialog>
@@ -153,6 +159,13 @@
       <p>Your current game will be lost.</p>
       <button id="confirm-no" type="button" class="btn primary">Keep playing</button>
       <button id="confirm-yes" type="button" class="btn ghost">New shuffle</button>
+    </dialog>
+
+    <dialog id="leaders" class="sheet" aria-labelledby="leaders-title" tabindex="-1">
+      <h2 id="leaders-title">Leaderboard</h2>
+      <p id="leaders-note" class="note" role="status"></p>
+      <ol id="leaders-list" class="leaders"></ol>
+      <button id="leaders-close" type="button" class="btn ghost">Close</button>
     </dialog>
 
     <script type="module" src="/src/main.ts"></script>

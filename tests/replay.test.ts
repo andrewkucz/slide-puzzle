@@ -81,24 +81,28 @@ describe("format", () => {
 });
 
 describe("verification", () => {
-  const issued = { n: 4, seed: SEED, issuedAt: 0, receivedAt: 3_600_000 };
+  const ticks = game.steps.map((s) => s.at * 10);
+  const startedAt = ticks[0] + 300; // the server hears about everything a little late
+  const receivedAt = ticks.at(-1)! + 400;
+  const issued = { seed: SEED, issuedAt: 0, startedAt, receivedAt };
 
   test("accepts a real game and works out its score", () => {
     const result = verifyReplay(text, issued);
     if (!result.ok) throw new Error(result.reason);
     const { verdict } = result;
-    const ticks = game.steps.map((s) => s.at);
-    expect(verdict.time).toBe((ticks.at(-1)! - ticks[0]) * 10);
+    expect(verdict.time).toBe(ticks.at(-1)! - ticks[0]);
     expect(verdict.moves).toBeGreaterThanOrEqual(game.steps.length);
     expect(verdict.inputs.tile).toBe(game.steps.length);
     expect(verdict.flags).toEqual([]);
   });
 
-  test("rejects another board, another size, or more time than has passed", () => {
+  test("rejects another board, or a time that isn't how long the game took", () => {
     const reason = (change: object) => verifyReplay(text, { ...issued, ...change });
     expect(reason({ seed: "f".repeat(16) })).toEqual({ ok: false, reason: "wrong-game" });
-    expect(reason({ n: 5 })).toEqual({ ok: false, reason: "wrong-game" });
-    expect(reason({ receivedAt: 3000 })).toEqual({ ok: false, reason: "impossible-time" });
+    const wrong = { ok: false, reason: "wrong-time" };
+    expect(reason({ issuedAt: 5000 })).toEqual(wrong); // more time than has passed
+    expect(reason({ startedAt: startedAt - 10_000 })).toEqual(wrong); // moves sped up
+    expect(reason({ startedAt: startedAt + 10_000 })).toEqual(wrong); // start sent late
   });
 
   test("moves can't be reused on another seed", () => {
@@ -121,13 +125,13 @@ describe("verification", () => {
     }
   });
 
-  test("flags scripts, keyboards, impossible speed and robotic rhythm", () => {
+  test("flags scripts, impossible speed and robotic rhythm, but not keyboards", () => {
     const flags = (options: Parameters<typeof play>[1]) => {
       const result = verifyReplay(encodeReplay(play(SEED, options))!);
       return result.ok && result.verdict.flags;
     };
     expect(flags({ input: "script" })).toEqual(["scripted"]);
-    expect(flags({ input: "key" })).toEqual(["keyboard"]);
+    expect(flags({ input: "key" })).toEqual([]);
     expect(flags({ gap: () => 300 })).toEqual(["mechanical-timing"]);
     expect(flags({ gap: () => 20 })).toContain("superhuman-speed");
   });
